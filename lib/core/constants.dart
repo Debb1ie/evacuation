@@ -1,0 +1,2 @@
+const String supabaseUrl = 'https://kvhekrcpandgecqinwhv.supabase.co';
+const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2aGVrcmNwYW5kZ2VjcWlud2h2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc0MzMxODAsImV4cCI6MjA3MzAwOTE4MH0.pgEMc5o-yahFGFRuOsygU5nD6Jak5dx6VKsyCFXnSdM';
