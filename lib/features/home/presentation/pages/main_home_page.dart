@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import '../../../home/data/datasources/weather_remote_data_source.dart';
+import '../../../home/data/models/weather_model.dart';
+import '../../../home/data/repositories/weather_repository_impl.dart';
+import '../../../home/domain/repositories/weather_repository.dart';
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
+class MainHomePage  extends StatelessWidget {
+  const MainHomePage ({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +73,44 @@ class DashboardPage extends StatelessWidget {
 
 
 // --- WIDGETS FOR THE DASHBOARD PAGE ---
+
+class _DataItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  const _DataItem({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 100,
+      margin: const EdgeInsets.only(right: 12),
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: color, size: 30),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(value, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
 
 // 1. The Green Header
 class _Header extends StatelessWidget {
@@ -248,87 +291,93 @@ class _LocationImageCard extends StatelessWidget {
 }
 
 // 4. Horizontally scrolling data icons
-class _DataIconListView extends StatelessWidget {
+class _DataIconListView extends StatefulWidget {
   const _DataIconListView();
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 110,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 16),
-        children: const [
-          _DataItem(
-            icon: Icons.waves,
-            label: 'River Level',
-            value: '13.2 meters',
-            color: Colors.blue,
-          ),
-          _DataItem(
-            icon: Icons.thermostat,
-            label: 'Temperature',
-            value: '31.5 °C',
-            color: Colors.orange,
-          ),
-          _DataItem(
-            icon: Icons.water_drop,
-            label: 'Precipitation',
-            value: '5.2 mm',
-            color: Colors.purple,
-          ),
-          _DataItem(
-            icon: Icons.opacity,
-            label: 'Humidity',
-            value: '78%',
-            color: Colors.teal,
-          ),
-          _DataItem(
-            icon: Icons.air,
-            label: 'Wind',
-            value: '1002.0 hPa',
-            color: Colors.lightBlue,
-          ),
-        ],
-      ),
-    );
-  }
+  State<_DataIconListView> createState() => _DataIconListViewState();
 }
 
-class _DataItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
+class _DataIconListViewState extends State<_DataIconListView> {
+  // hold the repository instance here
+  late final WeatherRepository weatherRepository;
+  late Future<CurrentWeather> _weatherFuture;
 
-  const _DataItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+  @override
+  void initState() {
+    super.initState();
+    // Initialize the repository. This is a simple form of dependency injection.
+    weatherRepository = WeatherRepositoryImpl(
+      remoteDataSource: WeatherRemoteDataSourceImpl(client: http.Client()),
+    );
+    // Start the API call when the widget is first created
+    _weatherFuture = weatherRepository.getCurrentWeather();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 100,
-      margin: const EdgeInsets.only(right: 12),
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(16),
+    // FutureBuilder will handle the loading, error, and success states
+    return FutureBuilder<CurrentWeather>(
+      future: _weatherFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          // While the data is loading, show a spinner.
+          return const SizedBox(
+            height: 110,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        } else if (snapshot.hasError) {
+          // If something went wrong, show an error message.
+          return SizedBox(
+            height: 110,
+            child: Center(child: Text('Error: ${snapshot.error}')),
+          );
+        } else if (snapshot.hasData) {
+          // If the data is loaded successfully, display it.
+          final weather = snapshot.data!;
+          return SizedBox(
+            height: 110,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(left: 16),
+              children: [
+                _DataItem(
+                  icon: Icons.waves,
+                  label: 'River Level',
+                  value: '${weather.riverLevel} m', // Placeholder
+                  color: Colors.blue,
+                ),
+                _DataItem(
+                  icon: Icons.thermostat,
+                  label: 'Temperature',
+                  value: '${weather.temperature}°C', // REAL DATA
+                  color: Colors.orange,
+                ),
+                _DataItem(
+                  icon: Icons.water_drop,
+                  label: 'Precipitation',
+                  value: '${weather.precipitation} mm', // REAL DATA
+                  color: Colors.purple,
+                ),
+                _DataItem(
+                  icon: Icons.opacity,
+                  label: 'Humidity',
+                  value: '${weather.humidity}%', // REAL DATA
+                  color: Colors.teal,
+                ),
+                _DataItem(
+                  icon: Icons.air,
+                  label: 'Wind',
+                  value: '${weather.windSpeed} km/h', // REAL DATA
+                  color: Colors.lightBlue,
+                ),
+              ],
             ),
-            child: Icon(icon, color: color, size: 30),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-          Text(value, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        ],
-      ),
+          );
+        }
+        // Default case
+        return const SizedBox(height: 110);
+      },
     );
   }
 }

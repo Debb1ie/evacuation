@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../dashboard/presentation/pages/dashboard_page.dart';
+// Import the newly created/renamed pages
+import 'package:marikina_flood_forecast/features/home/presentation/pages/main_home_page.dart'; 
+import 'package:marikina_flood_forecast/features/dashboard/presentation/pages/monitoring_dashboard_page.dart';
 import '../../../evacuation/presentation/pages/evacuation_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 
-
-class MonitoringDashboardPage extends StatelessWidget {
-  const MonitoringDashboardPage({super.key});
-  @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: Text("Monitoring Dashboard Page")));
-}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -19,16 +14,13 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // manage the page index here
   int _pageIndex = 0;
 
-  // The list of pages that the bottom bar will navigate to.
-  // The search button is the FAB, so it's not in this list.
   final List<Widget> _pages = [
-    const DashboardPage(),
-    const MonitoringDashboardPage(),
-    const EvacuationPage(),
-    const ProfilePage(),
+    const MainHomePage(),              // 1st Tab: The page with the green header
+    const MonitoringDashboardPage(),   // 2nd Tab: The page with the forecast cards
+    const EvacuationPage(),            // 3rd Tab
+    const ProfilePage(),               // 4th Tab
   ];
   
   void _onItemTapped(int index) {
@@ -40,14 +32,10 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // The body will display the page corresponding to the selected index
       body: _pages[_pageIndex],
       
-      // The Floating Action Button in the center
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: Implement search functionality
-        },
+        onPressed: () { /* TODO: Implement search functionality */ },
         backgroundColor: Theme.of(context).primaryColor,
         child: const Icon(Icons.search, color: Colors.white),
         elevation: 2.0,
@@ -60,20 +48,23 @@ class _HomePageState extends State<HomePage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: <Widget>[
+            // --- Home Icon (Index 0) ---
             IconButton(
               icon: Icon(Icons.home, color: _pageIndex == 0 ? Theme.of(context).primaryColor : Colors.grey),
               onPressed: () => _onItemTapped(0),
             ),
+            // --- Grid/Dashboard Icon (Index 1) ---
             IconButton(
               icon: Icon(Icons.grid_view_rounded, color: _pageIndex == 1 ? Theme.of(context).primaryColor : Colors.grey),
               onPressed: () => _onItemTapped(1),
             ),
             const SizedBox(width: 40), // The space for the FAB
+            // --- Evacuation Icon (Index 2) ---
             IconButton(
-              // Using an ambulance icon for evacuation
               icon: Icon(Icons.emergency_outlined, color: _pageIndex == 2 ? Theme.of(context).primaryColor : Colors.grey),
               onPressed: () => _onItemTapped(2),
             ),
+            // --- Profile Icon (Index 3) ---
             IconButton(
               icon: Icon(Icons.person, color: _pageIndex == 3 ? Theme.of(context).primaryColor : Colors.grey),
               onPressed: () => _onItemTapped(3),
