@@ -1,10 +1,11 @@
-
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/measurement_units_page.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/update_personal_info_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/widgets/settings_toggle_tile.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -39,10 +40,7 @@ class ProfilePage extends StatelessWidget {
                   onChanged: model.setPushNotifications,
                 ),
                 const SizedBox(height: 24),
-                _buildSectionHeader('Display Preferences'),
-                _buildFontSizeSlider(context, model),
-                const SizedBox(height: 24),
-                 _buildSectionHeader('Theme Color'),
+                _buildSectionHeader('Theme Color'),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -50,6 +48,19 @@ class ProfilePage extends StatelessWidget {
                     _buildThemeButton(context, 'Light', Icons.wb_sunny, true),
                     _buildThemeButton(context, 'Dark', Icons.nightlight_round, false),
                   ],
+                ),
+                const SizedBox(height: 24),
+                _buildSectionHeader('General Settings'),
+                SettingsToggleTile(
+                  title: 'Time Format (24-hour)',
+                  value: model.timeFormat24h,
+                  onChanged: model.setTimeFormat,
+                ),
+                SettingsToggleTile(
+                  title: 'Location Settings',
+                  subtitle: 'Access current location',
+                  value: model.locationServicesEnabled,
+                  onChanged: model.setLocationServices,
                 ),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Account Management'),
@@ -62,17 +73,21 @@ class ProfilePage extends StatelessWidget {
                   Navigator.push(context, MaterialPageRoute(builder: (context) => const UpdatePersonalInfoPage()));
                 }),
                 const SizedBox(height: 8),
-                _buildAccountButton(context, 'Measurement Units', () {}),
+                _buildAccountButton(context, 'Measurement Units', () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      // Use ChangeNotifierProvider.value to provide the existing model to the new page.
+                      builder: (_) => ChangeNotifierProvider.value(
+                        value: model,
+                        child: const MeasurementUnitsPage(),
+                      ),
+                    ),
+                  );
+                }),
                 const SizedBox(height: 32),
                  ElevatedButton(
                   onPressed: () async {
-                    // This will log the user out and the router will automatically
-                    // send them back to the WelcomePage.
-                    // If ever supabase is working, try to work on this line of code...
-                    // await Supabase.instance.client.auth.signOut();
-
-                    // ...otherwise, try to use this fake auth method.
-                    // Use the AuthService to log out
                     context.read<AuthService>().logout();
                   },
                   style: ElevatedButton.styleFrom(
@@ -98,24 +113,6 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildFontSizeSlider(BuildContext context, SettingsViewModel model) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Font Size'),
-        Slider(
-          value: model.fontSize,
-          min: 10.0,
-          max: 20.0,
-          divisions: 5,
-          label: model.fontSize.round().toString(),
-          onChanged: model.setFontSize,
-          activeColor: Colors.green,
-        ),
-      ],
-    );
-  }
-
   Widget _buildThemeButton(BuildContext context, String title, IconData icon, bool isSelected) {
     return Column(
       children: [
@@ -138,38 +135,6 @@ class ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
       ),
       child: Text(title),
-    );
-  }
-}
-
-class UpdatePersonalInfoPage extends StatelessWidget {
-  const UpdatePersonalInfoPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Update Personal Info'),
-      ),
-      body: const Center(
-        child: Text('Update Personal Info Page'),
-      ),
-    );
-  }
-}
-
-class ChangePasswordPage extends StatelessWidget {
-  const ChangePasswordPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Change Password'),
-      ),
-      body: const Center(
-        child: Text('Change Password Page'),
-      ),
     );
   }
 }
