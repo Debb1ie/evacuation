@@ -6,6 +6,13 @@ import '../../../evacuation/presentation/pages/evacuation_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 
 
+class MonitoringDashboardPage extends StatelessWidget {
+  const MonitoringDashboardPage({super.key});
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: Text("Monitoring Dashboard Page")));
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -37,8 +44,8 @@ class _HomePageState extends State<HomePage> {
       floatingActionButton: FloatingActionButton(
         onPressed: () { /* TODO: Implement search functionality */ },
         backgroundColor: Theme.of(context).primaryColor,
-        child: const Icon(Icons.search, color: Colors.white),
         elevation: 2.0,
+        child: const Icon(Icons.search, color: Colors.white),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       

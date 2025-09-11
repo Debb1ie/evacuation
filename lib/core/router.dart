@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart'; 
+import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart'; 
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/welcome_page.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/pages/home_page.dart';
