@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
 // Import the newly created/renamed pages
 import 'package:marikina_flood_forecast/features/home/presentation/pages/main_home_page.dart'; 
-import 'package:marikina_flood_forecast/features/dashboard/presentation/pages/monitoring_dashboard_page.dart';
+import '../../../dashboard/presentation/pages/monitoring_dashboard_page.dart';
 import '../../../evacuation/presentation/pages/evacuation_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 
-
-class MonitoringDashboardPage extends StatelessWidget {
-  const MonitoringDashboardPage({super.key});
-  @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: Text("Monitoring Dashboard Page")));
-}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
