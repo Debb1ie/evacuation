@@ -9,6 +9,7 @@ import 'package:marikina_flood_forecast/features/home/domain/entities/station_mo
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:provider/provider.dart';
 import '../widgets/data_item_widget.dart';
+import '../widgets/station_search_delegate.dart';
 
 class MainHomePage  extends StatelessWidget {
   const MainHomePage ({super.key});
@@ -217,24 +218,47 @@ class _SearchBar extends StatelessWidget {
       top: 180,
       left: 16,
       right: 16,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: const TextField(
-          decoration: InputDecoration(
-            hintText: 'Search for a Location or River',
-            border: InputBorder.none,
-            icon: Icon(Icons.search),
+      child: GestureDetector(
+        onTap: () async {
+          // Get the provider and the list of all stations BEFORE showing the search.
+          final provider = context.read<StationProvider>();
+          final allStations = provider.stations;
+
+          //  opens the search page. It waits here until a result is selected.
+          final Station? selectedStation = await showSearch<Station?>(
+            context: context,
+            delegate: StationSearchDelegate(allStations: allStations),
+          );
+
+          // After the user selects a station, the 'selectedStation' will have a value.
+          if (selectedStation != null) {
+            // Tell the provider to update the app with the newly selected station.
+            provider.selectStation(selectedStation);
+          }
+        },
+        // This container is styled to look exactly like a TextField.
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search, color: Colors.grey),
+              const SizedBox(width: 8),
+              Text(
+                'Search for a Location or River',
+                style: TextStyle(color: Colors.grey[600], fontSize: 16),
+              ),
+            ],
           ),
         ),
       ),
@@ -242,7 +266,7 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-// 3. Horizontally scrolling image cards
+// Horizontally scrolling image cards
 class _ImageCardListView extends StatelessWidget {
   const _ImageCardListView();
 
@@ -324,7 +348,7 @@ class _LocationImageCard extends StatelessWidget {
   }
 }
 
-// 4. Horizontally scrolling data icons
+// Horizontally scrolling data icons
 class _DataIconListView extends StatelessWidget {
   final CurrentWeather weather;
   const _DataIconListView({required this.weather});
