@@ -12,7 +12,7 @@ class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
   @override
   Future<WeatherModel> getCurrentWeather({required double latitude, required double longitude}) async {
     final apiUrl =
-        "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m&forecast_days=1";
+        "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m,weathercode&forecast_days=1";
     
     final response = await client.get(Uri.parse(apiUrl));
 

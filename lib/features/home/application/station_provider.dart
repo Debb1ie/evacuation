@@ -29,7 +29,8 @@ class StationProvider with ChangeNotifier {
   // --- State for the API call ---
   CurrentWeather? _weatherData;
   CurrentWeather? get weatherData => _weatherData;
-
+  int? get weatherCode => _weatherData?.weatherCode;
+  
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 

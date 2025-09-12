@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/widgets/station_search_delegate.dart';
 
-
 import '../../../../core/widgets/app_card.dart';
+import 'weather_code_utils.dart';
 
 /// Displays current weather conditions using data from [StationProvider].
 class WeatherCard extends StatelessWidget {
@@ -69,6 +69,7 @@ class WeatherCard extends StatelessWidget {
           const SizedBox(height: 16.0),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,10 +83,6 @@ class WeatherCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Precipitation: ${weather.precipitation.toStringAsFixed(1)} mm',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(
                     '${weather.temperature.toStringAsFixed(1)}°C',
                     style: Theme.of(context)
                         .textTheme
@@ -94,12 +91,30 @@ class WeatherCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Humidity: ${weather.humidity}%\nWind: ${weather.windSpeed.toStringAsFixed(1)} km/h',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    'Humidity: ${weather.humidity}%',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  Text(
+                    'Wind: ${weather.windSpeed.toStringAsFixed(1)} km/h',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  Text(
+                    'Precipitation: ${weather.precipitation.toStringAsFixed(1)} mm',
+                    style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ],
               ),
-              const Icon(Icons.wb_sunny, size: 64, color: Colors.orange),
+              Column(
+                children: [
+                  Icon(WeatherCodeUtils.icon(weather.weatherCode),
+                      size: 64, color: WeatherCodeUtils.color(weather.weatherCode)),
+                  const SizedBox(height: 4),
+                  Text(
+                    WeatherCodeUtils.description(weather.weatherCode),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ],
+              )
             ],
           ),
         ],
