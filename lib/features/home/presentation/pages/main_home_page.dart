@@ -5,40 +5,115 @@ import '../../../home/data/datasources/weather_remote_data_source.dart';
 import '../../../home/data/models/weather_model.dart';
 import '../../../home/data/repositories/weather_repository_impl.dart';
 import '../../../home/domain/repositories/weather_repository.dart';
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
+import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:provider/provider.dart';
+import '../widgets/data_item_widget.dart';
 
 class MainHomePage  extends StatelessWidget {
   const MainHomePage ({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // use a Stack to allow the header and search bar to overlap
-      body: Stack(
-        children: [
-          // The main scrollable content
-          SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _Header(), // The green header
-                const SizedBox(height: 60), // Space for the overlapping search bar
-                _buildSectionTitle('Location: Marikina River'),
-                const SizedBox(height: 16),
-                const _ImageCardListView(),
-                const SizedBox(height: 24),
-                _buildSectionTitle('Data', subtitle: '(See Weather Updates)'),
-                const SizedBox(height: 16),
-                const _DataIconListView(),
-                const SizedBox(height: 100), // Padding at the bottom
-              ],
+    return Consumer<StationProvider>(
+      builder: (context, stationProvider, child) {
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: Stack(
+            children: [
+              SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _Header(),
+                    const SizedBox(height: 60),
+                    // DYNAMIC LOCATION TITLE AND DROPDOWN
+                    _buildLocationHeader(context, stationProvider),
+                    const SizedBox(height: 16),
+                    const _ImageCardListView(),
+                    const SizedBox(height: 24),
+                    _buildSectionTitle('Data', subtitle: '(See Weather Updates)'),
+                    const SizedBox(height: 16),
+                    // DYNAMIC DATA SECTION
+                    _buildDataSection(stationProvider),
+                    const SizedBox(height: 100),
+                  ],
+                ),
+              ),
+              const _SearchBar(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+  // location header with dropdown
+  Widget _buildLocationHeader(BuildContext context, StationProvider provider) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: DropdownButtonFormField<Station>(
+        value: provider.selectedStation,
+        decoration: InputDecoration(
+          prefixIcon: Padding(
+            padding: const EdgeInsets.only(left: 0, right: 8.0),
+            child: Text(
+              'Location:',
+              style: GoogleFonts.poppins(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
             ),
           ),
-          // The search bar positioned on top of the stack
-          const _SearchBar(),
-        ],
+          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+        ),
+        style: GoogleFonts.poppins(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: Theme.of(context).textTheme.bodyLarge?.color,
+        ),
+        icon: Icon(Icons.arrow_drop_down, color: Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.6)),
+        onChanged: (Station? newStation) {
+          if (newStation != null) {
+            provider.selectStation(newStation);
+          }
+        },
+        items: provider.stations.map<DropdownMenuItem<Station>>((Station station) {
+          return DropdownMenuItem<Station>(
+            value: station,
+            child: Text(station.name),
+          );
+        }).toList(),
+        menuMaxHeight: 250.0,
+        alignment: Alignment.centerLeft,
+        
       ),
     );
+  }
+
+
+  // New widget to handle loading/error/data states
+  Widget _buildDataSection(StationProvider provider) {
+    if (provider.isLoading) {
+      return const SizedBox(
+        height: 110,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    } else if (provider.errorMessage != null) {
+      return SizedBox(
+        height: 110,
+        child: Center(child: Text(provider.errorMessage!)),
+      );
+    } else if (provider.weatherData != null) {
+      return _DataIconListView(weather: provider.weatherData!);
+    } else {
+      return const SizedBox(
+        height: 110,
+        child: Center(child: Text('No weather data available.')),
+      );
+    }
   }
 
   // Helper widget for section titles
@@ -65,47 +140,6 @@ class MainHomePage  extends StatelessWidget {
               ),
             ),
           ]
-        ],
-      ),
-    );
-  }
-}
-
-
-// --- WIDGETS FOR THE DASHBOARD PAGE ---
-
-class _DataItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  const _DataItem({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 100,
-      margin: const EdgeInsets.only(right: 12),
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, color: color, size: 30),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-          Text(value, style: const TextStyle(color: Colors.grey, fontSize: 12)),
         ],
       ),
     );
@@ -291,93 +325,51 @@ class _LocationImageCard extends StatelessWidget {
 }
 
 // 4. Horizontally scrolling data icons
-class _DataIconListView extends StatefulWidget {
-  const _DataIconListView();
-
-  @override
-  State<_DataIconListView> createState() => _DataIconListViewState();
-}
-
-class _DataIconListViewState extends State<_DataIconListView> {
-  // hold the repository instance here
-  late final WeatherRepository weatherRepository;
-  late Future<CurrentWeather> _weatherFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    // Initialize the repository. This is a simple form of dependency injection.
-    weatherRepository = WeatherRepositoryImpl(
-      remoteDataSource: WeatherRemoteDataSourceImpl(client: http.Client()),
-    );
-    // Start the API call when the widget is first created
-    _weatherFuture = weatherRepository.getCurrentWeather();
-  }
+class _DataIconListView extends StatelessWidget {
+  final CurrentWeather weather;
+  const _DataIconListView({required this.weather});
 
   @override
   Widget build(BuildContext context) {
-    // FutureBuilder will handle the loading, error, and success states
-    return FutureBuilder<CurrentWeather>(
-      future: _weatherFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          // While the data is loading, show a spinner.
-          return const SizedBox(
-            height: 110,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        } else if (snapshot.hasError) {
-          // If something went wrong, show an error message.
-          return SizedBox(
-            height: 110,
-            child: Center(child: Text('Error: ${snapshot.error}')),
-          );
-        } else if (snapshot.hasData) {
-          // If the data is loaded successfully, display it.
-          final weather = snapshot.data!;
-          return SizedBox(
-            height: 110,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(left: 16),
-              children: [
-                _DataItem(
-                  icon: Icons.waves,
-                  label: 'River Level',
-                  value: '${weather.riverLevel} m', // Placeholder
-                  color: Colors.blue,
-                ),
-                _DataItem(
-                  icon: Icons.thermostat,
-                  label: 'Temperature',
-                  value: '${weather.temperature}°C', // REAL DATA
-                  color: Colors.orange,
-                ),
-                _DataItem(
-                  icon: Icons.water_drop,
-                  label: 'Precipitation',
-                  value: '${weather.precipitation} mm', // REAL DATA
-                  color: Colors.purple,
-                ),
-                _DataItem(
-                  icon: Icons.opacity,
-                  label: 'Humidity',
-                  value: '${weather.humidity}%', // REAL DATA
-                  color: Colors.teal,
-                ),
-                _DataItem(
-                  icon: Icons.air,
-                  label: 'Wind',
-                  value: '${weather.windSpeed} km/h', // REAL DATA
-                  color: Colors.lightBlue,
-                ),
-              ],
-            ),
-          );
-        }
-        // Default case
-        return const SizedBox(height: 110);
-      },
+    return SizedBox(
+      height: 110,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(left: 16),
+        children: [
+          DataItem(
+            icon: Icons.waves,
+            label: 'River Level',
+            value: '${weather.riverLevel} m', // Still placeholder
+            color: Colors.blue,
+          ),
+          DataItem(
+            icon: Icons.thermostat,
+            label: 'Temperature',
+            value: '${weather.temperature}°C',
+            color: Colors.orange,
+          ),
+          DataItem(
+            icon: Icons.water_drop,
+            label: 'Precipitation',
+            value: '${weather.precipitation} mm',
+            color: Colors.purple,
+          ),
+          DataItem(
+            icon: Icons.opacity,
+            label: 'Humidity',
+            value: '${weather.humidity}%',
+            color: Colors.teal,
+          ),
+          DataItem(
+            icon: Icons.air,
+            label: 'Wind',
+            value: '${weather.windSpeed} km/h',
+            color: Colors.lightBlue,
+          ),
+        ],
+      ),
     );
   }
 }
+

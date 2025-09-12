@@ -5,6 +5,10 @@ import 'package:marikina_flood_forecast/core/constants.dart';
 import 'package:marikina_flood_forecast/core/router.dart';
 import 'package:marikina_flood_forecast/core/theme.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
+import 'package:marikina_flood_forecast/features/home/data/datasources/weather_remote_data_source.dart';
+import 'package:marikina_flood_forecast/features/home/data/repositories/weather_repository_impl.dart';
+import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:http/http.dart' as http;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,9 +18,19 @@ void main() async {
     anonKey: supabaseAnonKey,
   );
   
+  final weatherRepository = WeatherRepositoryImpl(
+    remoteDataSource: WeatherRemoteDataSourceImpl(client: http.Client()),
+  );
+
   runApp(
-    ChangeNotifierProvider.value(
-      value: authService, // Use the instance from router.dart
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: authService),
+        // Add the new StationProvider
+        ChangeNotifierProvider(
+          create: (_) => StationProvider(weatherRepository),
+        ),
+      ],
       child: const MyApp(),
     ),
   );
