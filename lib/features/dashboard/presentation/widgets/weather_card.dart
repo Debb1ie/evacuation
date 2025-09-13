@@ -68,52 +68,62 @@ class WeatherCard extends StatelessWidget {
           ),
           const SizedBox(height: 16.0),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Current Weather',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${weather.temperature.toStringAsFixed(1)}°C',
-                    style: Theme.of(context)
-                        .textTheme
-                        .displaySmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Humidity: ${weather.humidity}%',
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  Text(
-                    'Wind: ${weather.windSpeed.toStringAsFixed(1)} km/h',
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  Text(
-                    'Precipitation: ${weather.precipitation.toStringAsFixed(1)} mm',
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                ],
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Current Weather',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${weather.temperature.toStringAsFixed(1)}°C',
+                      style: Theme.of(context)
+                          .textTheme
+                          .displaySmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Humidity: ${weather.humidity}%',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    Text(
+                      'Wind: ${weather.windSpeed.toStringAsFixed(1)} km/h',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    Text(
+                      'Precipitation: ${weather.precipitation.toStringAsFixed(1)} mm',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ],
+                ),
               ),
-              Column(
-                children: [
-                  Icon(WeatherCodeUtils.icon(weather.weatherCode),
-                      size: 64, color: WeatherCodeUtils.color(weather.weatherCode)),
-                  const SizedBox(height: 4),
-                  Text(
-                    WeatherCodeUtils.description(weather.weatherCode),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ],
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  children: [
+                    Icon(WeatherCodeUtils.icon(weather.weatherCode),
+                        size: 64,
+                        color: WeatherCodeUtils.color(weather.weatherCode)),
+                    const SizedBox(height: 4),
+                    Text(
+                      WeatherCodeUtils.description(weather.weatherCode),
+                      style: Theme.of(context).textTheme.titleSmall,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               )
             ],
           ),
