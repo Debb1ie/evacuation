@@ -12,9 +12,7 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => SettingsViewModel(),
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: const Text('Settings'),
         ),
@@ -99,7 +97,6 @@ class ProfilePage extends StatelessWidget {
             );
           },
         ),
-      ),
     );
   }
 

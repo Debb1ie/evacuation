@@ -7,6 +7,7 @@ import 'package:marikina_flood_forecast/features/home/presentation/pages/home_pa
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/login_page.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/splash_page.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/signup_page.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/measurement_units_page.dart';
 
 final authService = AuthService();
 
@@ -64,6 +65,6 @@ final router = GoRouter(
     GoRoute(
       path: '/signup',
       builder: (context, state) => const SignUpPage(),
-    ),
+    )
   ],
 );
