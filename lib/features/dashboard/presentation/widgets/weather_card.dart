@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/widgets/station_search_delegate.dart';
+import '../../application/water_level_provider.dart';
 
 import '../../../../core/widgets/app_card.dart';
 import 'weather_code_utils.dart';
@@ -60,6 +61,9 @@ class WeatherCard extends StatelessWidget {
                   if (result != null) {
                     if (!context.mounted) return;
                     context.read<StationProvider>().selectStation(result);
+                    context
+                        .read<WaterLevelProvider>()
+                        .updateStation(result.name);
                   }
                 },
                 child: const Text('Change'),

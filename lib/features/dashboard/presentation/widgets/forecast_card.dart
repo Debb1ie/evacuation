@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../pages/flood_forecast_page.dart';
 
 /// Shows a simple multi-day weather forecast.
 class ForecastCard extends StatelessWidget {
@@ -20,8 +21,7 @@ class ForecastCard extends StatelessWidget {
         children: [
           Text(
             'Forecast',
-            style:
-                textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           for (final d in days)
@@ -36,13 +36,37 @@ class ForecastCard extends StatelessWidget {
                       Icon(d['icon'] as IconData, size: 20),
                       const SizedBox(width: 8),
                       Text(d['temp'] as String,
-                          style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.bold)),
+                          style: textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ],
               ),
             ),
+          const SizedBox(height: 16),
+          // See Forecasting Button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const RiverForecastPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.timeline, size: 18),
+              label: const Text('See River Forecast'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).primaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

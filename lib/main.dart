@@ -10,6 +10,8 @@ import 'package:marikina_flood_forecast/features/home/data/repositories/weather_
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import 'package:http/http.dart' as http;
+import 'services/water_api_client.dart';
+import 'features/dashboard/application/water_level_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +24,7 @@ void main() async {
   final weatherRepository = WeatherRepositoryImpl(
     remoteDataSource: WeatherRemoteDataSourceImpl(client: http.Client()),
   );
+  final waterApiClient = WaterApiClient();
 
   runApp(
     MultiProvider(
@@ -32,6 +35,11 @@ void main() async {
           create: (_) => StationProvider(weatherRepository),
         ),
         ChangeNotifierProvider(create: (_) => SettingsViewModel()),
+        ChangeNotifierProxyProvider<StationProvider, WaterLevelProvider>(
+          create: (_) => WaterLevelProvider(waterApiClient),
+          update: (_, station, water) =>
+              water!..updateStation(station.selectedStation.name),
+        ),
       ],
       child: const MyApp(),
     ),
