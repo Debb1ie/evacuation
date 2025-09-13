@@ -1,63 +1,100 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../application/water_level_provider.dart';
 import '../../../../core/widgets/app_card.dart';
 
-/// Visualizes historical flood levels using a bar chart.
+/// Visualizes the last 2 hours of flood levels using a line chart.
 class FloodAlertCard extends StatelessWidget {
   const FloodAlertCard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<WaterLevelProvider>();
+
+    Widget chartContent;
+    if (provider.isLoading) {
+      chartContent = const Center(child: CircularProgressIndicator());
+    } else if (provider.error != null) {
+      chartContent = Center(child: Text(provider.error!));
+    } else if (provider.points.isEmpty) {
+      chartContent = const Center(child: Text('No data available'));
+    } else {
+      final spots = List.generate(provider.points.length, (i) {
+        final p = provider.points[i];
+        return FlSpot(i.toDouble(), p.level);
+      });
+      final levels = provider.points.map((p) => p.level);
+      final maxY = levels.reduce(math.max) + 0.5;
+
+      chartContent = LineChart(
+        LineChartData(
+          titlesData: FlTitlesData(
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(showTitles: true, reservedSize: 32),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                getTitlesWidget: (value, meta) {
+                  final index = value.toInt();
+                  if (index < 0 || index >= provider.points.length) {
+                    return const SizedBox.shrink();
+                  }
+                  final dt = provider.points[index].time.toLocal();
+                  final label =
+                      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+                  return Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  );
+                },
+              ),
+            ),
+            rightTitles: const AxisTitles(),
+            topTitles: const AxisTitles(),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              spots: spots,
+              isCurved: false,
+              color: Colors.blue,
+              dotData: FlDotData(show: true),
+              belowBarData: BarAreaData(show: false),
+            ),
+          ],
+          borderData: FlBorderData(show: false),
+          gridData: const FlGridData(show: false),
+          minY: 0,
+          maxY: maxY,
+        ),
+      );
+    }
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Flood Alert',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
+          Row(
+            children: [
+              Text(
+                'Flood Alert',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              const Text('Last 2h'),
+            ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 150,
-            child: BarChart(
-              BarChartData(
-                titlesData: FlTitlesData(
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: true, reservedSize: 28),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-                        return Text(days[value.toInt()],
-                            style: Theme.of(context).textTheme.bodySmall);
-                      },
-                    ),
-                  ),
-                  rightTitles: const AxisTitles(),
-                  topTitles: const AxisTitles(),
-                ),
-                barGroups: _mockGroups(),
-                borderData: FlBorderData(show: false),
-                gridData: const FlGridData(show: false),
-              ),
-            ),
-          ),
+          SizedBox(height: 180, child: chartContent),
         ],
       ),
     );
-  }
-
-  List<BarChartGroupData> _mockGroups() {
-    const values = [6.0, 5.0, 8.0, 4.0, 7.0];
-    return List.generate(values.length, (i) {
-      return BarChartGroupData(x: i, barRods: [
-        BarChartRodData(toY: values[i], color: Colors.blue, width: 14),
-      ]);
-    });
   }
 }
