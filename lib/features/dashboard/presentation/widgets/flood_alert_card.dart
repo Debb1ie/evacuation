@@ -33,11 +33,21 @@ class FloodAlertCard extends StatelessWidget {
         LineChartData(
           titlesData: FlTitlesData(
             leftTitles: AxisTitles(
-              sideTitles: SideTitles(showTitles: true, reservedSize: 32),
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 32,
+                interval: 5,
+                getTitlesWidget: (value, meta) => Text(
+                  value.toInt().toString(),
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
             ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
+                interval: 1,
+                reservedSize: 32,
                 getTitlesWidget: (value, meta) {
                   final index = value.toInt();
                   if (index < 0 || index >= provider.points.length) {
@@ -49,7 +59,7 @@ class FloodAlertCard extends StatelessWidget {
                   return Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: Theme.of(context).textTheme.labelSmall,
                   );
                 },
               ),
