@@ -33,6 +33,20 @@ class FloodAlertCard extends StatelessWidget {
         LineChartData(
           titlesData: FlTitlesData(
             leftTitles: AxisTitles(
+              axisNameWidget: Align(
+                alignment: Alignment.topCenter,
+                child: RotatedBox(
+                  quarterTurns: 4,
+                  child: Text(
+                    'Water Level (meters)',
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelSmall
+                        ?.copyWith(fontSize: 11),
+                  ),
+                ),
+              ),
+              axisNameSize: 22,
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 32,
@@ -44,6 +58,12 @@ class FloodAlertCard extends StatelessWidget {
               ),
             ),
             bottomTitles: AxisTitles(
+              axisNameWidget: Text('Time',
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelSmall
+                      ?.copyWith(fontSize: 11)),
+              axisNameSize: 24,
               sideTitles: SideTitles(
                 showTitles: true,
                 interval: 1,
