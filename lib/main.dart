@@ -8,6 +8,7 @@ import 'package:marikina_flood_forecast/features/auth/application/auth_service.d
 import 'package:marikina_flood_forecast/features/home/data/datasources/weather_remote_data_source.dart';
 import 'package:marikina_flood_forecast/features/home/data/repositories/weather_repository_impl.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import 'package:http/http.dart' as http;
 
 void main() async {
@@ -30,6 +31,7 @@ void main() async {
         ChangeNotifierProvider(
           create: (_) => StationProvider(weatherRepository),
         ),
+        ChangeNotifierProvider(create: (_) => SettingsViewModel()),
       ],
       child: const MyApp(),
     ),

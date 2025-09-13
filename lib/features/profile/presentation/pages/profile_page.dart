@@ -12,9 +12,7 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => SettingsViewModel(),
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: const Text('Settings'),
         ),
@@ -88,7 +86,7 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 32),
                  ElevatedButton(
                   onPressed: () async {
-                    context.read<AuthService>().logout();
+                    context.read<AuthService>().signOut();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red, // Making it stand out
@@ -99,7 +97,6 @@ class ProfilePage extends StatelessWidget {
             );
           },
         ),
-      ),
     );
   }
 

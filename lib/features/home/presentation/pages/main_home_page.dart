@@ -10,46 +10,61 @@ import 'package:marikina_flood_forecast/features/home/application/station_provid
 import 'package:provider/provider.dart';
 import '../widgets/data_item_widget.dart';
 import '../widgets/station_search_delegate.dart';
+import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
+import 'package:marikina_flood_forecast/core/conversions.dart';
 
-class MainHomePage  extends StatelessWidget {
-  const MainHomePage ({super.key});
+class MainHomePage extends StatelessWidget {
+  const MainHomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<StationProvider>(
-      builder: (context, stationProvider, child) {
-        return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: Stack(
-            children: [
-              SingleChildScrollView(
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      //  Stack and other static parts of the UI are outside the consumer.
+      body: Stack(
+        children: [
+          // wrap only the part of the tree that changes.
+          Consumer2<StationProvider, SettingsViewModel>(
+            builder: (context, stationProvider, settingsProvider, child) {
+              return SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const _Header(),
                     const SizedBox(height: 60),
-                    // DYNAMIC LOCATION TITLE AND DROPDOWN
-                    _buildLocationHeader(context, stationProvider),
+                    _LocationHeader(provider: stationProvider),
                     const SizedBox(height: 16),
                     const _ImageCardListView(),
                     const SizedBox(height: 24),
-                    _buildSectionTitle('Data', subtitle: '(See Weather Updates)'),
+                    const _SectionTitle(title: 'Data', subtitle: '(See Weather Updates)'),
                     const SizedBox(height: 16),
-                    // DYNAMIC DATA SECTION
-                    _buildDataSection(stationProvider),
+                    _DataSection(
+                      stationProvider: stationProvider,
+                      settingsProvider: settingsProvider,
+                    ),
                     const SizedBox(height: 100),
                   ],
                 ),
-              ),
-              const _SearchBar(),
-            ],
+              );
+            },
           ),
-        );
-      },
+          //static and doesn't need to be in the consumer.
+          const _SearchBar(),
+        ],
+      ),
     );
   }
-  // location header with dropdown
-  Widget _buildLocationHeader(BuildContext context, StationProvider provider) {
+}
+
+
+//PRIVATE WIDGET CLASSES 
+
+class _LocationHeader extends StatelessWidget {
+  final StationProvider provider;
+  const _LocationHeader({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: DropdownButtonFormField<Station>(
@@ -81,71 +96,93 @@ class MainHomePage  extends StatelessWidget {
             provider.selectStation(newStation);
           }
         },
-        items: provider.stations.map<DropdownMenuItem<Station>>((Station station) {
-          return DropdownMenuItem<Station>(
-            value: station,
-            child: Text(station.name),
-          );
-        }).toList(),
+        items: provider.stations.map<DropdownMenuItem<Station>>((s) => DropdownMenuItem<Station>(value: s, child: Text(s.name))).toList(),
         menuMaxHeight: 250.0,
         alignment: Alignment.centerLeft,
-        
       ),
     );
   }
+}
 
+class _DataSection extends StatelessWidget {
+  final StationProvider stationProvider;
+  final SettingsViewModel settingsProvider;
+  const _DataSection({required this.stationProvider, required this.settingsProvider});
 
-  // New widget to handle loading/error/data states
-  Widget _buildDataSection(StationProvider provider) {
-    if (provider.isLoading) {
-      return const SizedBox(
-        height: 110,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    } else if (provider.errorMessage != null) {
-      return SizedBox(
-        height: 110,
-        child: Center(child: Text(provider.errorMessage!)),
-      );
-    } else if (provider.weatherData != null) {
-      return _DataIconListView(weather: provider.weatherData!);
-    } else {
-      return const SizedBox(
-        height: 110,
-        child: Center(child: Text('No weather data available.')),
+  @override
+  Widget build(BuildContext context) {
+    if (stationProvider.isLoading) {
+      return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
+    }
+    if (stationProvider.errorMessage != null) {
+      return SizedBox(height: 110, child: Center(child: Text(stationProvider.errorMessage!)));
+    }
+    if (stationProvider.weatherData != null) {
+      return _DataIconListView(
+        weather: stationProvider.weatherData!,
+        settings: settingsProvider,
       );
     }
+    return const SizedBox(height: 110, child: Center(child: Text('No weather data available.')));
   }
+}
 
-  // Helper widget for section titles
-  Widget _buildSectionTitle(String title, {String? subtitle}) {
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  const _SectionTitle({required this.title, this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(
+      child: Row(children: [
+        Text(title, style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+        if (subtitle != null) ...[
+          const SizedBox(width: 8),
+          Text(subtitle!, style: GoogleFonts.poppins(fontSize: 14, color: Colors.green, fontWeight: FontWeight.w500)),
+        ]
+      ]),
+    );
+  }
+}
+
+class _DataIconListView extends StatelessWidget {
+  final CurrentWeather weather;
+  final SettingsViewModel settings;
+  const _DataIconListView({required this.weather, required this.settings});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 110,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(left: 16),
         children: [
-          Text(
-            title,
-            style: GoogleFonts.poppins(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(width: 8),
-            Text(
-              subtitle,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: Colors.green,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ]
+          DataItem(icon: Icons.waves, label: 'River Level', value: '${weather.riverLevel} m', color: Colors.blue),
+          DataItem(
+              icon: Icons.thermostat,
+              label: 'Temperature',
+              value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
+              color: Colors.orange),
+          DataItem(
+              icon: Icons.water_drop,
+              label: 'Precipitation',
+              value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
+              color: Colors.purple),
+          DataItem(icon: Icons.opacity, label: 'Humidity', value: '${weather.humidity}%', color: Colors.teal),
+          DataItem(
+              icon: Icons.air,
+              label: 'Wind',
+              value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
+              color: Colors.lightBlue),
         ],
       ),
     );
   }
 }
+
 
 // 1. The Green Header
 class _Header extends StatelessWidget {
@@ -181,7 +218,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-// Custom Clipper for the wave effect
+//  Clipper for the wave effect
 class WaveClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
@@ -208,7 +245,7 @@ class WaveClipper extends CustomClipper<Path> {
   bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }
 
-// 2. The Search Bar
+//  Search Bar
 class _SearchBar extends StatelessWidget {
   const _SearchBar();
 
@@ -343,55 +380,6 @@ class _LocationImageCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// Horizontally scrolling data icons
-class _DataIconListView extends StatelessWidget {
-  final CurrentWeather weather;
-  const _DataIconListView({required this.weather});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 110,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 16),
-        children: [
-          DataItem(
-            icon: Icons.waves,
-            label: 'River Level',
-            value: '${weather.riverLevel} m', // Still placeholder
-            color: Colors.blue,
-          ),
-          DataItem(
-            icon: Icons.thermostat,
-            label: 'Temperature',
-            value: '${weather.temperature}°C',
-            color: Colors.orange,
-          ),
-          DataItem(
-            icon: Icons.water_drop,
-            label: 'Precipitation',
-            value: '${weather.precipitation} mm',
-            color: Colors.purple,
-          ),
-          DataItem(
-            icon: Icons.opacity,
-            label: 'Humidity',
-            value: '${weather.humidity}%',
-            color: Colors.teal,
-          ),
-          DataItem(
-            icon: Icons.air,
-            label: 'Wind',
-            value: '${weather.windSpeed} km/h',
-            color: Colors.lightBlue,
-          ),
-        ],
       ),
     );
   }
