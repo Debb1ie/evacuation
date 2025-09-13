@@ -50,6 +50,18 @@ class WaterApiClient {
     return '${dt.year.toString().padLeft(4, '0')}${two(dt.month)}${two(dt.day)}${two(dt.hour)}${two(dt.minute)}';
   }
 
+  /// Fetch the most recent [count] samples for [obscd].
+  /// The API returns many entries for a given timestamp; we request the current
+  /// hour and then keep only the latest [count] readings sorted ascending.
+  Future<List<Map<String, dynamic>>> fetchRecent(String obscd, int count) async {
+    final now = DateTime.now().toUtc();
+    final ymdhm = formatYmdhm(DateTime.utc(now.year, now.month, now.day, now.hour));
+    final list = await fetchDetail(obscd, ymdhm);
+    list.sort((a, b) =>
+        a['timestr'].toString().compareTo(b['timestr'].toString()));
+    return list.length > count ? list.sublist(list.length - count) : list;
+  }
+
   /// Fetch points for a station across a range [start, end] inclusive.
   /// The server returns timestamped samples around the provided [ymdhm].
   /// We call [fetchDetail] stepping backwards by [stepMinutes] and aggregate

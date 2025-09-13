@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../../application/water_level_provider.dart';
 import '../../../../core/widgets/app_card.dart';
 
-/// Visualizes the last 2 hours of flood levels using a line chart.
+/// Visualizes the last hour of flood levels (six 10-min samples) using a line chart.
 class FloodAlertCard extends StatelessWidget {
   const FloodAlertCard({super.key});
 
@@ -88,7 +88,7 @@ class FloodAlertCard extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
-              const Text('Last 2h'),
+              const Text('Last hour'),
             ],
           ),
           const SizedBox(height: 12),

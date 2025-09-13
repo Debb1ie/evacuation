@@ -53,15 +53,13 @@ class WaterLevelProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final now = DateTime.now().toUtc();
-      final start = now.subtract(const Duration(minutes: 110));
-      final list =
-          await _apiClient.fetchRange(obscd, start, now, stepMinutes: 10);
+      // Retrieve the last six 10-minute samples (~1h).
+      final list = await _apiClient.fetchRecent(obscd, 6);
       final parsed = list.map((e) {
         final raw = e['wl'].toString();
         final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-+]'), '');
         double level = double.tryParse(cleaned) ?? 0.0;
-          if (level < 0) level = 0.0;
+        if (level < 0) level = 0.0;
         final timestr = e['timestr']?.toString() ?? '';
         DateTime time;
         try {
@@ -70,10 +68,9 @@ class WaterLevelProvider with ChangeNotifier {
           time = DateTime.fromMillisecondsSinceEpoch(0);
         }
         return WaterLevelPoint(time: time, level: level);
-        }).toList()
-          ..sort((a, b) => a.time.compareTo(b.time));
-        _points =
-            parsed.length > 12 ? parsed.sublist(parsed.length - 12) : parsed;
+      }).toList()
+        ..sort((a, b) => a.time.compareTo(b.time));
+      _points = parsed;
     } catch (e) {
       _error = 'Failed to fetch water levels';
     } finally {
@@ -82,6 +79,5 @@ class WaterLevelProvider with ChangeNotifier {
     }
   }
 
-  // Always fetches the last 2 hours in 10-minute intervals.
-  // Call [fetchData] or [updateStation] to refresh.
+  // Fetches the last hour of readings in 10-minute intervals.
 }
