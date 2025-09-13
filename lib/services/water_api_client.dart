@@ -53,13 +53,32 @@ class WaterApiClient {
   /// Fetch the most recent [count] samples for [obscd].
   /// The API returns many entries for a given timestamp; we request the current
   /// hour and then keep only the latest [count] readings sorted ascending.
+  /// This uses the device's current time, and does not employ a strict PHT.
   Future<List<Map<String, dynamic>>> fetchRecent(String obscd, int count) async {
-    final now = DateTime.now().toUtc();
-    final ymdhm = formatYmdhm(DateTime.utc(now.year, now.month, now.day, now.hour));
+    // Align to the most recent completed 10-minute slot before "now".
+    final now = DateTime.now().subtract(const Duration(minutes: 10));
+    final latest = DateTime(now.year, now.month, now.day, now.hour,
+        (now.minute ~/ 10) * 10);
+    final ymdhm = formatYmdhm(latest);
+
     final list = await fetchDetail(obscd, ymdhm);
-    list.sort((a, b) =>
-        a['timestr'].toString().compareTo(b['timestr'].toString()));
-    return list.length > count ? list.sublist(list.length - count) : list;
+    list.sort(
+        (a, b) => a['timestr'].toString().compareTo(b['timestr'].toString()));
+
+    final filtered = list.where((item) {
+      final timestr = item['timestr']?.toString();
+      if (timestr == null) return false;
+      try {
+        final dt = DateTime.parse(timestr.replaceFirst(' ', 'T'));
+        return !dt.isAfter(latest);
+      } catch (_) {
+        return false;
+      }
+    }).toList();
+
+    return filtered.length > count
+        ? filtered.sublist(filtered.length - count)
+        : filtered;
   }
 
   /// Fetch points for a station across a range [start, end] inclusive.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../services/water_api_client.dart';
 
@@ -26,6 +27,7 @@ class WaterLevelProvider with ChangeNotifier {
   List<WaterLevelPoint> _points = [];
   bool _isLoading = false;
   String? _error;
+  Timer? _refreshTimer;
 
   List<WaterLevelPoint> get points => _points;
   bool get isLoading => _isLoading;
@@ -35,6 +37,9 @@ class WaterLevelProvider with ChangeNotifier {
     if (_currentStation != station) {
       _currentStation = station;
       fetchData();
+      _refreshTimer?.cancel();
+      _refreshTimer =
+          Timer.periodic(const Duration(minutes: 10), (_) => fetchData());
     }
   }
 
@@ -80,4 +85,9 @@ class WaterLevelProvider with ChangeNotifier {
   }
 
   // Fetches the last hour of readings in 10-minute intervals.
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 }
