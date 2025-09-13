@@ -1,10 +1,20 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart'; 
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 
-class WelcomePage extends StatelessWidget {
+class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
+
+  @override
+  State<WelcomePage> createState() => _WelcomePageState();
+}
+
+// Move the build method and all logic into the State class
+class _WelcomePageState extends State<WelcomePage> {
+  // A loading flag for the Google button
+  bool _isGoogleLoading = false;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +30,6 @@ class WelcomePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(flex: 2),
-              // Placeholder for logo
               CircleAvatar(
                 radius: 80,
                 backgroundColor: isDarkMode ? Colors.grey[800] : Colors.grey[200],
@@ -41,27 +50,36 @@ class WelcomePage extends StatelessWidget {
               const SizedBox(height: 48),
               ElevatedButton(
                 onPressed: () {
-                  // TODO: Handle Continue with Email
-                  //  get the AuthService and call  fake login method.
-                  // `listen: false` is important inside callbacks.
-                  context.read<AuthService>().login();
+                  context.push('/signup');
                 },
                 child: const Text('Continue with Email'),
               ),
               const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  // TODO: Handle Continue with Google (Supabase has a helper for this)
-                },
-                child: const Text('Continue with Google'),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  // TODO: Handle Continue with Facebook (Supabase has a helper for this)
-                },
-                child: const Text('Continue with Facebook'),
-              ),
+              // Use the loading flag for the Google button
+              _isGoogleLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ElevatedButton(
+                      onPressed: () async {
+                        setState(() {
+                          _isGoogleLoading = true;
+                        });
+
+                        final error = await context.read<AuthService>().signInWithGoogle();
+                        
+                        if (!mounted) return; 
+
+                        setState(() {
+                          _isGoogleLoading = false;
+                        });
+
+                        if (error != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(error), backgroundColor: Colors.red),
+                          );
+                        }
+                      },
+                      child: const Text('Continue with Google'),
+                    ),
               const SizedBox(height: 24),
               Text(
                 'By continuing, you agree to Privacy Policy and Terms & Conditions',
@@ -85,7 +103,7 @@ class WelcomePage extends StatelessWidget {
                         ),
                         recognizer: TapGestureRecognizer()
                           ..onTap = () {
-                            // TODO: Navigate to Login Page
+                            context.push('/login');
                           },
                       ),
                     ],

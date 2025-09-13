@@ -88,7 +88,7 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 32),
                  ElevatedButton(
                   onPressed: () async {
-                    context.read<AuthService>().logout();
+                    context.read<AuthService>().signOut();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red, // Making it stand out
