@@ -23,7 +23,7 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.user.name);
+    _nameController = TextEditingController(text: widget.user.name ?? '');
     _emailController = TextEditingController(text: widget.user.email);
   }
 
@@ -96,7 +96,8 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
               ),
             ),
             const SizedBox(height: 40),
-            _buildTextField(controller: _nameController, label: 'Your Name'),
+            _buildTextField(
+                controller: _nameController, label: 'Your Name (optional)'),
             const SizedBox(height: 16),
             _buildTextField(controller: _emailController, label: 'E-mail', keyboardType: TextInputType.emailAddress),
             const SizedBox(height: 16),

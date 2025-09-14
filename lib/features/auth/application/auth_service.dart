@@ -43,7 +43,7 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  // Sign in with Email and Password 
+  // Sign in with Email and Password
   Future<String?> signInWithEmail(String email, String password) async {
     try {
       await _supabase.auth.signInWithPassword(
@@ -53,6 +53,30 @@ class AuthService extends ChangeNotifier {
       return null; // Success
     } on AuthException catch (e) {
       return e.message; // Return error message
+    } catch (e) {
+      return 'An unexpected error occurred.';
+    }
+  }
+ 
+ // Update the password for the currently logged in user
+  Future<String?> updatePassword(
+      {required String currentPassword, required String newPassword}) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
+      return 'No user is currently logged in.';
+    }
+    try {
+      // Re-authenticate using the current password to verify user identity
+      await _supabase.auth.signInWithPassword(
+        email: user.email!,
+        password: currentPassword,
+      );
+
+      // Update to the new password
+      await _supabase.auth.updateUser(UserAttributes(password: newPassword));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
     } catch (e) {
       return 'An unexpected error occurred.';
     }
