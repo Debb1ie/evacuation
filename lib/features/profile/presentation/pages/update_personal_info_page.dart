@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 import 'package:marikina_flood_forecast/features/profile/domain/user_model.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/contact_support_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
@@ -8,7 +10,12 @@ class UpdatePersonalInfoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = UserModel(name: 'Jasper Mariano', email: 'jaspermariano@gmail.com');
+    final authService = context.watch<AuthService>();
+    final currentUser = authService.currentUser;
+    final user = UserModel(
+      name: currentUser?.userMetadata?['name'] as String?,
+      email: currentUser?.email ?? '',
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -18,7 +25,12 @@ class UpdatePersonalInfoPage extends StatelessWidget {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            _buildInfoTile(context, 'Name', user.name, () {}),
+            _buildInfoTile(
+              context,
+              'Name',
+              (user.name?.isNotEmpty ?? false) ? user.name! : 'Set up your Name',
+              () {},
+            ),
             const Divider(),
             _buildInfoTile(context, 'Email', user.email, () {}),
             const Divider(),
