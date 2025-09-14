@@ -104,12 +104,12 @@ Email: ${userEmail.isEmpty ? '(not provided)' : userEmail}
 Phone: ${phone.isEmpty ? '(not provided)' : phone}
 Description: $desc
 '''
-      ..html = '''
-<p><b>Name:</b> ${userName.isEmpty ? '(not provided)' : userName}</p>
-<p><b>Email:</b> ${userEmail.isEmpty ? '(not provided)' : userEmail}</p>
-<p><b>Phone:</b> ${phone.isEmpty ? '(not provided)' : phone}</p>
-<p><b>Description:</b> ${_escapeHtml(desc)}</p>
-''';
+      ..html = _buildEmailHtml(
+        name: userName,
+        email: userEmail,
+        phone: phone,
+        desc: desc,
+      );
 
     // Set Reply-To via headers (Message has no replyTo setter in your version)
     if (userEmail.isNotEmpty) {
@@ -230,6 +230,21 @@ Description: $desc
     );
   }
 }
+
+String _buildEmailHtml({
+  required String name,
+  required String email,
+  required String phone,
+  required String desc,
+}) => '''
+<div style="background-color:#E8F5E9; padding:20px; font-family:Arial,sans-serif;">
+  <h2 style="color:#63C564;">FloodWatch Support Request</h2>
+  <p style="color:#333;"><strong>Name:</strong> ${name.isEmpty ? '(not provided)' : _escapeHtml(name)}</p>
+  <p style="color:#333;"><strong>Email:</strong> ${email.isEmpty ? '(not provided)' : _escapeHtml(email)}</p>
+  <p style="color:#333;"><strong>Phone:</strong> ${phone.isEmpty ? '(not provided)' : _escapeHtml(phone)}</p>
+  <p style="color:#333;"><strong>Description:</strong> ${_escapeHtml(desc)}</p>
+</div>
+''';
 
 String _escapeHtml(String input) =>
     input.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
