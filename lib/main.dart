@@ -10,12 +10,20 @@ import 'package:marikina_flood_forecast/features/home/data/repositories/weather_
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Load environment variables
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('Could not load .env file: $e');
+  }
+  
   await Supabase.initialize(
     url: supabaseUrl,
     anonKey: supabaseAnonKey,

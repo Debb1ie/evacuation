@@ -1,17 +1,16 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:marikina_flood_forecast/features/profile/domain/user_model.dart';
 import 'package:mailer/mailer.dart';
-import 'package:mailer/smtp_server/gmail.dart';
+import 'package:mailer/smtp_server.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ContactSupportPage extends StatefulWidget {
   final UserModel user;
-
   const ContactSupportPage({super.key, required this.user});
 
   @override
-  _ContactSupportPageState createState() => _ContactSupportPageState();
+  State<ContactSupportPage> createState() => _ContactSupportPageState();
 }
 
 class _ContactSupportPageState extends State<ContactSupportPage> {
@@ -38,64 +37,111 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
     super.dispose();
   }
 
-  void _submitForm() async {
-    // Validation
+  Future<void> _submitForm() async {
     if (_descriptionController.text.trim().isEmpty) {
-      setState(() {
-        _descriptionError = 'Please enter a description before submitting.';
-      });
-      return; // Stop submission
-    } else {
-      setState(() {
-        _descriptionError = null; // Clear error if validation passes
-      });
+      setState(() => _descriptionError = 'Please enter a description before submitting.');
+      return;
     }
+    setState(() => _descriptionError = null);
 
-    // Print to console
-    print('--- Contact Support Submission ---');
-    print('Name: ${_nameController.text}');
-    print('Email: ${_emailController.text}');
-    print('Phone: ${_phoneController.text}');
-    print('Description: ${_descriptionController.text}');
-    print('---------------------------------');
+    final ok = await _sendEmail();
+    if (!mounted) return;
 
-    await _sendEmail();
-
-    // Show SnackBar
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Your support request has been submitted.'),
-        backgroundColor: Colors.green,
-      ),
-    );
-
-    // Wait for 2 seconds and then navigate back
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
-      Navigator.pop(context);
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your support request has been submitted.'), backgroundColor: Colors.green),
+      );
+      await Future.delayed(const Duration(seconds: 2));
+      if (mounted) Navigator.pop(context);
     }
   }
 
-  Future<void> _sendEmail() async {
-    final smtpServer = gmail('marikina.floodwatch@gmail.com', 'MarikinaRiver24/7!mon');
+  Future<bool> _sendEmail() async {
+    if (!dotenv.isInitialized) {
+      _showError('Email credentials are not configured (dotenv not loaded).');
+      return false;
+    }
+
+    // Use non-nullable getters with fallbacks to avoid String? warnings
+    final host = dotenv.get('SMTP_HOST', fallback: '');
+    final portStr = dotenv.get('SMTP_PORT', fallback: '');
+    final username = dotenv.get('SMTP_USERNAME', fallback: '');
+    final password = dotenv.get('SMTP_PASSWORD', fallback: '');
+
+    if (host.isEmpty || portStr.isEmpty || username.isEmpty || password.isEmpty) {
+      _showError('Email credentials are not configured.');
+      return false;
+    }
+
+    final port = int.tryParse(portStr);
+    if (port == null) {
+      _showError('Invalid SMTP port.');
+      return false;
+    }
+
+    // Gmail over STARTTLS (587)
+    final smtpServer = SmtpServer(
+      host,
+      port: port,
+      username: username,
+      password: password,
+      ssl: false, // STARTTLS
+      ignoreBadCertificate: false,
+    );
+
+    final userName = _nameController.text.trim();
+    final userEmail = _emailController.text.trim();
+    final phone = _phoneController.text.trim();
+    final desc = _descriptionController.text.trim();
 
     final message = Message()
-      ..from = Address(_emailController.text, _nameController.text)
+      ..from = const Address('marikina.floodwatch@gmail.com', 'FloodWatch Support')
       ..recipients.add('marikina.floodwatch@gmail.com')
-      ..subject = 'Support Request from ' + _nameController.text
-      ..html =
-          '''
-      <p>Name: ${_nameController.text}</p>
-      <p>Email: ${_emailController.text}</p>
-      <p>Phone: ${_phoneController.text}</p>
-      <p>Description: ${_descriptionController.text}</p>
-      ''';
+      ..subject = 'Support Request from ${userName.isEmpty ? "User" : userName}'
+      ..text = '''
+Name: ${userName.isEmpty ? '(not provided)' : userName}
+Email: ${userEmail.isEmpty ? '(not provided)' : userEmail}
+Phone: ${phone.isEmpty ? '(not provided)' : phone}
+Description: $desc
+'''
+      ..html = '''
+<p><b>Name:</b> ${userName.isEmpty ? '(not provided)' : userName}</p>
+<p><b>Email:</b> ${userEmail.isEmpty ? '(not provided)' : userEmail}</p>
+<p><b>Phone:</b> ${phone.isEmpty ? '(not provided)' : phone}</p>
+<p><b>Description:</b> ${_escapeHtml(desc)}</p>
+''';
+
+    // Set Reply-To via headers (Message has no replyTo setter in your version)
+    if (userEmail.isNotEmpty) {
+      // headers is non-nullable in recent versions; assign directly
+      message.headers['Reply-To'] =
+          userName.isNotEmpty ? Address(userEmail, userName) : userEmail;
+    }
 
     try {
-      await send(message, smtpServer);
+      final report = await send(message, smtpServer);
+      debugPrint('Email sent: $report');
+      return true;
+    } on SmtpClientAuthenticationException catch (e) {
+      debugPrint('SMTP auth failed: ${e.message}');
+      _showError('SMTP authentication failed. Use a Gmail App Password.');
+      return false;
+    } on MailerException catch (e) {
+      debugPrint('Mailer error: $e');
+      _showError('Could not send email. Please try again.');
+      return false;
     } catch (e) {
-      print('Error sending email: $e');
+      debugPrint('Email send error: $e');
+      _showError('Failed to send email.');
+      return false;
     }
+  }
+
+  void _showError(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.red),
+    );
   }
 
   @override
@@ -116,10 +162,7 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
               ),
             ),
             const SizedBox(height: 40),
-            _buildTextField(
-              controller: _nameController,
-              label: 'Your Name (optional)',
-            ),
+            _buildTextField(controller: _nameController, label: 'Your Name (optional)'),
             const SizedBox(height: 16),
             _buildTextField(
               controller: _emailController,
@@ -145,14 +188,9 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF63C564),
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: const Text(
-                'Submit',
-                style: TextStyle(color: Colors.white),
-              ),
+              child: const Text('Submit', style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -192,3 +230,6 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
     );
   }
 }
+
+String _escapeHtml(String input) =>
+    input.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
