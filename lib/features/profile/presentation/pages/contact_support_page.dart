@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:marikina_flood_forecast/features/profile/domain/user_model.dart';
+import 'package:mailer/mailer.dart';
+import 'package:mailer/smtp_server/gmail.dart';
 
 class ContactSupportPage extends StatefulWidget {
   final UserModel user;
@@ -57,6 +59,8 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
     print('Description: ${_descriptionController.text}');
     print('---------------------------------');
 
+    await _sendEmail();
+
     // Show SnackBar
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -72,12 +76,32 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
     }
   }
 
+  Future<void> _sendEmail() async {
+    final smtpServer = gmail('marikina.floodwatch@gmail.com', 'MarikinaRiver24/7!mon');
+
+    final message = Message()
+      ..from = Address(_emailController.text, _nameController.text)
+      ..recipients.add('marikina.floodwatch@gmail.com')
+      ..subject = 'Support Request from ' + _nameController.text
+      ..html =
+          '''
+      <p>Name: ${_nameController.text}</p>
+      <p>Email: ${_emailController.text}</p>
+      <p>Phone: ${_phoneController.text}</p>
+      <p>Description: ${_descriptionController.text}</p>
+      ''';
+
+    try {
+      await send(message, smtpServer);
+    } catch (e) {
+      print('Error sending email: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Contact Support'),
-      ),
+      appBar: AppBar(title: const Text('Contact Support')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -88,20 +112,26 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
               child: CircleAvatar(
                 radius: 50,
                 backgroundColor: Color(0xFFD4F4D6),
-                child: Icon(
-                  Icons.person,
-                  size: 60,
-                  color: Color(0xFF63C564),
-                ),
+                child: Icon(Icons.person, size: 60, color: Color(0xFF63C564)),
               ),
             ),
             const SizedBox(height: 40),
             _buildTextField(
-                controller: _nameController, label: 'Your Name (optional)'),
+              controller: _nameController,
+              label: 'Your Name (optional)',
+            ),
             const SizedBox(height: 16),
-            _buildTextField(controller: _emailController, label: 'E-mail', keyboardType: TextInputType.emailAddress),
+            _buildTextField(
+              controller: _emailController,
+              label: 'E-mail',
+              keyboardType: TextInputType.emailAddress,
+            ),
             const SizedBox(height: 16),
-            _buildTextField(controller: _phoneController, label: 'Phone Number', keyboardType: TextInputType.phone),
+            _buildTextField(
+              controller: _phoneController,
+              label: 'Phone Number',
+              keyboardType: TextInputType.phone,
+            ),
             const SizedBox(height: 16),
             _buildTextField(
               controller: _descriptionController,
@@ -119,7 +149,10 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('Submit', style: TextStyle(color: Colors.white)),
+              child: const Text(
+                'Submit',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
