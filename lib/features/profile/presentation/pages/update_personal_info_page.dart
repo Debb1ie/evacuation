@@ -4,19 +4,31 @@ import 'package:marikina_flood_forecast/features/auth/application/auth_service.d
 import 'package:marikina_flood_forecast/features/profile/domain/user_model.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/contact_support_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/edit_name_page.dart';
 
-class UpdatePersonalInfoPage extends StatelessWidget {
+class UpdatePersonalInfoPage extends StatefulWidget {
   const UpdatePersonalInfoPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final authService = context.watch<AuthService>();
+  State<UpdatePersonalInfoPage> createState() => _UpdatePersonalInfoPageState();
+}
+
+class _UpdatePersonalInfoPageState extends State<UpdatePersonalInfoPage> {
+  late UserModel user;
+
+  @override
+  void initState() {
+    super.initState();
+    final authService = context.read<AuthService>();
     final currentUser = authService.currentUser;
-    final user = UserModel(
+    user = UserModel(
       name: currentUser?.userMetadata?['name'] as String?,
       email: currentUser?.email ?? '',
     );
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Account Settings'),
@@ -29,7 +41,19 @@ class UpdatePersonalInfoPage extends StatelessWidget {
               context,
               'Name',
               (user.name?.isNotEmpty ?? false) ? user.name! : 'Set up your Name',
-              () {},
+              () async {
+                final newName = await Navigator.push<String>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => EditNamePage(currentName: user.name),
+                  ),
+                );
+                if (newName != null) {
+                  setState(() {
+                    user = UserModel(name: newName, email: user.email);
+                  });
+                }
+              },
             ),
             const Divider(),
             _buildInfoTile(context, 'Email', user.email, () {}),

@@ -82,6 +82,29 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  // Update the display name for the current user
+  Future<String?> updateUserName(String name) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
+      return 'No user is currently logged in.';
+    }
+    try {
+      await _supabase.auth.updateUser(UserAttributes(data: {'name': name}));
+      // Optional: store in a profiles table for easy querying
+      try {
+        await _supabase.from('profiles').upsert({'id': user.id, 'name': name});
+      } catch (_) {
+        // Ignore errors if the table doesn't exist or insert fails
+      }
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'An unexpected error occurred.';
+    }
+  }
+
   // In case something went wrong here, go to the Platform-Specific Configuration files, for example "android/app/src/main/AndroidManifest.xml" or "ios/Runner/Info.plist"
   // Sign in with Google
   Future<String?> signInWithGoogle() async {
