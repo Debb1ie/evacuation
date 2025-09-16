@@ -27,6 +27,7 @@ class SettingsViewModel extends ChangeNotifier {
   // General Settings
   bool _timeFormat24h = true;
   bool _locationServicesEnabled = true;
+  ThemeMode _themeMode = ThemeMode.system;
 
   // --- Public Getters ---
 
@@ -45,6 +46,7 @@ class SettingsViewModel extends ChangeNotifier {
   // General Settings
   bool get timeFormat24h => _timeFormat24h;
   bool get locationServicesEnabled => _locationServicesEnabled;
+  ThemeMode get themeMode => _themeMode;
 
   // --- Constructor ---
 
@@ -115,6 +117,12 @@ class SettingsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setThemeMode(ThemeMode mode) {
+    _themeMode = mode;
+    _saveSettings();
+    notifyListeners();
+  }
+
   // --- Persistence with SharedPreferences ---
 
   Future<void> _saveSettings() async {
@@ -129,6 +137,7 @@ class SettingsViewModel extends ChangeNotifier {
     await prefs.setString('distanceUnit', _distanceUnit.name);
     await prefs.setBool('timeFormat24h', _timeFormat24h);
     await prefs.setBool('locationServicesEnabled', _locationServicesEnabled);
+    await prefs.setString('themeMode', _themeMode.name);
   }
 
   Future<void> _loadSettings() async {
@@ -160,7 +169,14 @@ class SettingsViewModel extends ChangeNotifier {
     _timeFormat24h = prefs.getBool('timeFormat24h') ?? _timeFormat24h;
     _locationServicesEnabled =
         prefs.getBool('locationServicesEnabled') ?? _locationServicesEnabled;
-
+    final savedThemeMode = prefs.getString('themeMode');
+    if (savedThemeMode != null) {
+      _themeMode = ThemeMode.values.firstWhere(
+        (mode) => mode.name == savedThemeMode,
+        orElse: () => _themeMode,
+      );
+    }
+    
     notifyListeners();
   }
 }

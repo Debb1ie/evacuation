@@ -174,7 +174,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         labelText: label,
         errorText: errorText,
         filled: true,
-        fillColor: const Color(0xFFE8F5E9),
+        fillColor: Theme.of(context).brightness == Brightness.dark
+            ? Colors.grey[800]
+            : const Color(0xFFE8F5E9),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,

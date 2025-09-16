@@ -59,11 +59,12 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeMode = context.watch<SettingsViewModel>().themeMode;
     return MaterialApp.router(
       title: 'Flood Forecasting App',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // Or ThemeMode.light, ThemeMode.dark
+      themeMode: themeMode,
       routerConfig: router,
     );
   }
