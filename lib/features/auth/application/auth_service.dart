@@ -26,13 +26,16 @@ class AuthService extends ChangeNotifier {
   // Get current user info
   User? get currentUser => _supabase.auth.currentUser;
 
-  // Sign up with Email and Password ---
+// Sign up with Email and Password ---
   Future<String?> signUpWithEmail(String email, String password) async {
     try {
-      await _supabase.auth.signUp(
+      final response = await _supabase.auth.signUp(
         email: email,
         password: password,
       );
+      if (response.user?.identities?.isEmpty == true) {
+        return 'An account with this email already exists.';
+      }
       // Supabase sends a confirmation email by default.
       // The user needs to click the link in the email to complete the sign-up.
       return null; // Success
