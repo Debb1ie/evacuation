@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:marikina_flood_forecast/core/conversions.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/widgets/station_search_delegate.dart';
+import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import '../../application/water_level_provider.dart';
 
 import '../../../../core/widgets/app_card.dart';
@@ -14,6 +16,7 @@ class WeatherCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<StationProvider>();
+    final settings = context.watch<SettingsViewModel>();
 
     if (provider.isLoading) {
       return const AppCard(
@@ -88,7 +91,10 @@ class WeatherCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${weather.temperature.toStringAsFixed(1)}°C',
+                      UnitConverter.temperatureDisplay(
+                        weather.temperature,
+                        settings.temperatureUnit,
+                      ),
                       style: Theme.of(context)
                           .textTheme
                           .displaySmall
@@ -100,11 +106,11 @@ class WeatherCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     Text(
-                      'Wind: ${weather.windSpeed.toStringAsFixed(1)} km/h',
+                      'Wind: ${UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit)}',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     Text(
-                      'Precipitation: ${weather.precipitation.toStringAsFixed(1)} mm',
+                      'Precipitation: ${UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit)}',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ],
