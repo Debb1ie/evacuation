@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../application/water_level_provider.dart';
+import '../../../profile/application/settings_view_model.dart';
 import '../../../../core/widgets/app_card.dart';
 
 /// Visualizes the last hour of flood levels (six 10-min samples) using a line chart.
@@ -13,6 +14,7 @@ class FloodAlertCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WaterLevelProvider>();
+    final settings = context.watch<SettingsViewModel>();
 
     Widget chartContent;
     if (provider.isLoading) {
@@ -74,12 +76,47 @@ class FloodAlertCard extends StatelessWidget {
                     return const SizedBox.shrink();
                   }
                   final dt = provider.points[index].time.toLocal();
+                  final textStyle = Theme.of(context).textTheme.labelSmall;
+
+                  if (settings.timeFormat24h) {
+                    final label =
+                        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+                    return Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: textStyle,
+                    );
+                  }
+
+                  final timeOfDay = TimeOfDay.fromDateTime(dt);
+                  final hour = timeOfDay.hourOfPeriod == 0
+                      ? 12
+                      : timeOfDay.hourOfPeriod;
+                  final suffix =
+                      timeOfDay.period == DayPeriod.am ? 'AM' : 'PM';
                   final label =
-                      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-                  return Text(
-                    label,
+                      '${hour.toString().padLeft(2, '0')}:${timeOfDay.minute.toString().padLeft(2, '0')}';
+
+                  const fallbackFontSize = 10.0;
+                  final baseFontSize = textStyle?.fontSize ?? fallbackFontSize;
+                  final labelStyle = (textStyle ?? const TextStyle()).copyWith(
+                    fontSize: baseFontSize * 0.85,
+                  );
+                  final suffixStyle = labelStyle.copyWith(
+                    fontSize: labelStyle.fontSize != null
+                        ? labelStyle.fontSize! * 0.7
+                        : baseFontSize * 0.6,
+                  );
+
+                  return Text.rich(
+                    TextSpan(
+                      text: label,
+                      style: labelStyle,
+                      children: [
+                        TextSpan(text: ' $suffix', style: suffixStyle),
+                      ],
+                    ),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelSmall,
                   );
                 },
               ),
