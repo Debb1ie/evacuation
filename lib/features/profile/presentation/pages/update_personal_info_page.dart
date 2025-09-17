@@ -36,6 +36,7 @@ class _UpdatePersonalInfoPageState extends State<UpdatePersonalInfoPage> {
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildInfoTile(
               context,
@@ -71,7 +72,6 @@ class _UpdatePersonalInfoPageState extends State<UpdatePersonalInfoPage> {
                 style: TextStyle(color: Colors.grey, fontSize: 12),
               ),
             ),
-            const Spacer(),
             TextButton(
               onPressed: () {
                 Navigator.push(
@@ -79,10 +79,19 @@ class _UpdatePersonalInfoPageState extends State<UpdatePersonalInfoPage> {
                   MaterialPageRoute(builder: (context) => ContactSupportPage(user: user)),
                 );
               },
-              child: const Text(
-                'Contact Support',
-                style: TextStyle(color: Colors.green),
+              style: ButtonStyle(
+                padding: MaterialStateProperty.all<EdgeInsets>(
+                    const EdgeInsets.symmetric(horizontal: 16.0)),
+                foregroundColor: MaterialStateProperty.resolveWith<Color>(
+                  (Set<MaterialState> states) {
+                    if (states.contains(MaterialState.pressed)) {
+                      return Colors.green.shade700;
+                    }
+                    return Colors.green;
+                  },
+                ),
               ),
+              child: const Text('Contact Support'),
             ),
           ],
         ),
