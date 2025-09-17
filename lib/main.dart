@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
+import 'features/dashboard/application/forecast_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,8 +30,9 @@ void main() async {
     anonKey: supabaseAnonKey,
   );
   
+  final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
-    remoteDataSource: WeatherRemoteDataSourceImpl(client: http.Client()),
+    remoteDataSource: WeatherRemoteDataSourceImpl(client: httpClient),
   );
   final waterApiClient = WaterApiClient();
 
@@ -41,6 +43,14 @@ void main() async {
         // Add the new StationProvider
         ChangeNotifierProvider(
           create: (_) => StationProvider(weatherRepository),
+        ),
+        ChangeNotifierProxyProvider<StationProvider, ForecastProvider>(
+          create: (_) => ForecastProvider(client: httpClient),
+          update: (_, station, forecast) => forecast!
+            ..syncWithStation(
+              station.selectedStation,
+              station.weatherVersion,
+            ),
         ),
         ChangeNotifierProvider(create: (_) => SettingsViewModel()),
         ChangeNotifierProxyProvider<StationProvider, WaterLevelProvider>(

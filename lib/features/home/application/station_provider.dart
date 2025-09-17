@@ -26,6 +26,9 @@ class StationProvider with ChangeNotifier {
   late Station _selectedStation = _stations.first;
   Station get selectedStation => _selectedStation;
 
+  int _weatherVersion = 0;
+  int get weatherVersion => _weatherVersion;
+
   // --- State for the API call ---
   CurrentWeather? _weatherData;
   CurrentWeather? get weatherData => _weatherData;
@@ -42,7 +45,6 @@ class StationProvider with ChangeNotifier {
   void selectStation(Station newStation) {
     if (newStation != _selectedStation) {
       _selectedStation = newStation;
-      notifyListeners(); // Immediately update UI for station name change
       fetchWeatherDataForSelectedStation(); // Fetch new data
     }
   }
@@ -50,6 +52,7 @@ class StationProvider with ChangeNotifier {
   Future<void> fetchWeatherDataForSelectedStation() async {
     _isLoading = true;
     _errorMessage = null;
+    _weatherVersion++;
     notifyListeners();
 
     try {

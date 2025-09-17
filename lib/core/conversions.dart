@@ -65,4 +65,33 @@ class UnitConverter {
     }
   }
 
+
+
+  // --- PRESSURE ---
+  static double convertPressure(double valueHpa, PressureUnit toUnit) {
+    switch (toUnit) {
+      case PressureUnit.hpa:
+        return valueHpa;
+      case PressureUnit.inches:
+        return valueHpa * 0.0295299830714;
+      case PressureUnit.kpa:
+        return valueHpa / 10.0;
+      case PressureUnit.mm:
+        return valueHpa * 0.750061683;
+    }
+  }
+
+  static String pressureDisplay(double valueHpa, PressureUnit toUnit) {
+    final convertedValue = convertPressure(valueHpa, toUnit);
+    switch (toUnit) {
+      case PressureUnit.hpa:
+        return '${convertedValue.toStringAsFixed(1)} hPa';
+      case PressureUnit.inches:
+        return '${convertedValue.toStringAsFixed(2)} inHg';
+      case PressureUnit.kpa:
+        return '${convertedValue.toStringAsFixed(2)} kPa';
+      case PressureUnit.mm:
+        return '${convertedValue.toStringAsFixed(1)} mmHg';
+    }
+  }
 }

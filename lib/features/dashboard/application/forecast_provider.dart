@@ -1,0 +1,341 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
+
+class ForecastProvider with ChangeNotifier {
+  ForecastProvider({http.Client? client})
+      : _client = client ?? http.Client(),
+        _ownsClient = client == null;
+
+  final http.Client _client;
+  final bool _ownsClient;
+
+  Station? _currentStation;
+  int? _lastStationVersion;
+  bool _isLoading = false;
+  bool _pendingRefresh = false;
+  String? _error;
+  DateTime? _lastUpdated;
+  List<ForecastPeriod> _periods = const [];
+
+  List<ForecastPeriod> get periods => List.unmodifiable(_periods);
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+  DateTime? get lastUpdated => _lastUpdated;
+  Station? get station => _currentStation;
+
+  void syncWithStation(Station station, int version) {
+    final stationChanged = _currentStation != station;
+    final versionChanged = _lastStationVersion != version;
+    _currentStation = station;
+
+    if (stationChanged) {
+      _lastStationVersion = version;
+      _pendingRefresh = false;
+      fetchForecastForCurrentStation(force: true);
+      return;
+    }
+
+    if (versionChanged) {
+      _lastStationVersion = version;
+      if (_isLoading) {
+        _pendingRefresh = true;
+      } else {
+        fetchForecastForCurrentStation(force: true);
+      }
+      return;
+    }
+
+    _lastStationVersion = version;
+
+    if (_periods.isEmpty && !_isLoading) {
+      fetchForecastForCurrentStation(force: true);
+    }
+  }
+
+  Future<void> refresh() async {
+    await fetchForecastForCurrentStation(force: true);
+  }
+
+  Future<void> fetchForecastForCurrentStation({bool force = false}) async {
+    final station = _currentStation;
+    if (station == null) return;
+
+    if (_isLoading) {
+      if (force) {
+        _pendingRefresh = true;
+      }
+      return;
+    }
+
+    _isLoading = true;
+    _error = null;
+    _pendingRefresh = false;
+    notifyListeners();
+
+    try {
+      final periods = await _fetchForecast(
+        latitude: station.latitude,
+        longitude: station.longitude,
+      );
+
+      _periods = periods;
+      _lastUpdated = DateTime.now();
+    } catch (e, stack) {
+      debugPrint('Failed to load forecast: $e');
+      debugPrintStack(stackTrace: stack);
+      _error = 'Failed to load forecast data. Please try again.';
+      if (_periods.isEmpty) {
+        _lastUpdated = null;
+      }
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+
+      if (_pendingRefresh) {
+        _pendingRefresh = false;
+        fetchForecastForCurrentStation(force: true);
+      }
+    }
+  }
+
+  Future<List<ForecastPeriod>> _fetchForecast({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final uri = Uri.parse(
+      'https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,pressure_msl,weathercode&forecast_days=5&timezone=auto',
+    );
+    final response = await _client.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Forecast request failed (${response.statusCode})');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return _buildForecastPeriods(data);
+  }
+
+  List<ForecastPeriod> _buildForecastPeriods(Map<String, dynamic> data) {
+    final hourly = data['hourly'] as Map<String, dynamic>?;
+    if (hourly == null) return [];
+
+    final times = _parseTimeList(hourly['time']);
+    final temperatures = _parseDoubleList(hourly['temperature_2m']);
+    final humidities = _parseDoubleList(hourly['relative_humidity_2m']);
+    final winds = _parseDoubleList(hourly['wind_speed_10m']);
+    final precipitations = _parseDoubleList(hourly['precipitation']);
+    final pressures = _parseDoubleList(hourly['pressure_msl']);
+    final weatherCodes = _parseIntList(hourly['weathercode']);
+
+    final buckets = <DateTime, _ForecastAccumulator>{};
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    for (var i = 0; i < times.length; i++) {
+      final timestamp = times[i];
+      final dayKey = DateTime(timestamp.year, timestamp.month, timestamp.day);
+      if (dayKey.isBefore(today)) continue;
+
+      final bucket = buckets.putIfAbsent(dayKey, () => _ForecastAccumulator());
+      bucket.add(
+        temperature: i < temperatures.length ? temperatures[i] : null,
+        humidity: i < humidities.length ? humidities[i] : null,
+        windSpeed: i < winds.length ? winds[i] : null,
+        precipitation: i < precipitations.length ? precipitations[i] : null,
+        pressure: i < pressures.length ? pressures[i] : null,
+        weatherCode: i < weatherCodes.length ? weatherCodes[i] : null,
+      );
+    }
+
+    final orderedDates = buckets.keys.toList()..sort();
+    final result = <ForecastPeriod>[];
+    for (final date in orderedDates) {
+      final period = buckets[date]!.build(date);
+      if (period != null) {
+        result.add(period);
+      }
+      if (result.length >= 5) break;
+    }
+
+    return result;
+  }
+
+  List<DateTime> _parseTimeList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map<DateTime?>((value) {
+            if (value == null) return null;
+            try {
+              return DateTime.parse(value.toString()).toLocal();
+            } catch (_) {
+              return null;
+            }
+          })
+          .whereType<DateTime>()
+          .toList();
+    }
+    return const [];
+  }
+
+  List<double?> _parseDoubleList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map<double?>((value) {
+            if (value == null) return null;
+            if (value is num) return value.toDouble();
+            return double.tryParse(value.toString());
+          })
+          .toList();
+    }
+    return const [];
+  }
+
+  List<int?> _parseIntList(dynamic raw) {
+    if (raw is List) {
+      return raw
+          .map<int?>((value) {
+            if (value == null) return null;
+            if (value is num) return value.toInt();
+            return int.tryParse(value.toString());
+          })
+          .toList();
+    }
+    return const [];
+  }
+
+  @override
+  void dispose() {
+    if (_ownsClient) {
+      _client.close();
+    }
+    super.dispose();
+  }
+}
+
+class _ForecastAccumulator {
+  final List<double> _temperatures = [];
+  final List<double> _humidities = [];
+  final List<double> _windSpeeds = [];
+  final List<double> _precipitations = [];
+  final List<double> _pressures = [];
+  final Map<int, int> _weatherCounts = {};
+
+  void add({
+    double? temperature,
+    double? humidity,
+    double? windSpeed,
+    double? precipitation,
+    double? pressure,
+    int? weatherCode,
+  }) {
+    if (temperature != null) _temperatures.add(temperature);
+    if (humidity != null) _humidities.add(humidity);
+    if (windSpeed != null) _windSpeeds.add(windSpeed);
+    if (precipitation != null) _precipitations.add(precipitation);
+    if (pressure != null) _pressures.add(pressure);
+    if (weatherCode != null) {
+      _weatherCounts[weatherCode] = (_weatherCounts[weatherCode] ?? 0) + 1;
+    }
+  }
+
+  ForecastPeriod? build(DateTime date) {
+    if (_temperatures.isEmpty) return null;
+
+    final avgTemp =
+        _temperatures.reduce((value, element) => value + element) /
+            _temperatures.length;
+    final minTemp = _temperatures.reduce(min);
+    final maxTemp = _temperatures.reduce(max);
+
+    double avgHumidity = 0;
+    if (_humidities.isNotEmpty) {
+      avgHumidity =
+          _humidities.reduce((value, element) => value + element) /
+              _humidities.length;
+    }
+
+    double avgWind = 0;
+    if (_windSpeeds.isNotEmpty) {
+      avgWind =
+          _windSpeeds.reduce((value, element) => value + element) /
+              _windSpeeds.length;
+    }
+
+    double totalPrecipitation = 0;
+    if (_precipitations.isNotEmpty) {
+      totalPrecipitation =
+          _precipitations.reduce((value, element) => value + element);
+    }
+
+    double avgPressure = 0;
+    if (_pressures.isNotEmpty) {
+      avgPressure =
+          _pressures.reduce((value, element) => value + element) /
+              _pressures.length;
+    }
+
+    int? weatherCode;
+    if (_weatherCounts.isNotEmpty) {
+      weatherCode = _weatherCounts.entries
+          .reduce((value, element) => value.value >= element.value ? value : element)
+          .key;
+    }
+
+    return ForecastPeriod(
+      date: date,
+      averageTemperature: avgTemp,
+      minTemperature: minTemp,
+      maxTemperature: maxTemp,
+      humidity: avgHumidity,
+      windSpeed: avgWind,
+      precipitation: totalPrecipitation,
+      pressure: avgPressure,
+      weatherCode: weatherCode,
+    );
+  }
+}
+
+class ForecastPeriod {
+  ForecastPeriod({
+    required this.date,
+    required this.averageTemperature,
+    required this.minTemperature,
+    required this.maxTemperature,
+    required this.humidity,
+    required this.windSpeed,
+    required this.precipitation,
+    required this.pressure,
+    required this.weatherCode,
+  });
+
+  final DateTime date;
+  final double averageTemperature;
+  final double minTemperature;
+  final double maxTemperature;
+  final double humidity;
+  final double windSpeed;
+  final double precipitation;
+  final double pressure;
+  final int? weatherCode;
+
+  static const _weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  String get dayLabel {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    final difference = target.difference(today).inDays;
+
+    if (difference == 0) return 'Today';
+    if (difference == 1) return 'Tomorrow';
+    final weekdayIndex = target.weekday - 1;
+    if (weekdayIndex >= 0 && weekdayIndex < _weekdayLabels.length) {
+      return _weekdayLabels[weekdayIndex];
+    }
+    return '${target.month}/${target.day}';
+  }
+}
