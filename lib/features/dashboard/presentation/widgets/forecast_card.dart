@@ -197,7 +197,7 @@ class _ForecastBody extends StatelessWidget {
   }
 }
 
-class _ForecastPeriodTile extends StatelessWidget {
+class _ForecastPeriodTile extends StatefulWidget {
   const _ForecastPeriodTile({
     required this.period,
     required this.settings,
@@ -209,43 +209,122 @@ class _ForecastPeriodTile extends StatelessWidget {
   final bool showDivider;
 
   @override
+  State<_ForecastPeriodTile> createState() => _ForecastPeriodTileState();
+}
+
+class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
+  DateTime? _selectedTimestamp;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTimestamp = _initialTimestamp(widget.period.hourlyEntries);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ForecastPeriodTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final entries = widget.period.hourlyEntries;
+    if (_selectedTimestamp == null) {
+      final initial = _initialTimestamp(entries);
+      if (initial != null) {
+        setState(() => _selectedTimestamp = initial);
+      }
+      return;
+    }
+
+    final stillExists = entries.any(
+      (entry) => entry.timestamp.isAtSameMomentAs(_selectedTimestamp!),
+    );
+    if (!stillExists) {
+      final fallback = _initialTimestamp(entries);
+      if (fallback != null && !fallback.isAtSameMomentAs(_selectedTimestamp!)) {
+        setState(() => _selectedTimestamp = fallback);
+      }
+    }
+  }
+
+  DateTime? _initialTimestamp(List<ForecastHourlyEntry> entries) {
+    if (entries.isEmpty) return null;
+    final upcoming = widget.period.nearestUpcomingEntry();
+    if (upcoming != null) return upcoming.timestamp;
+    return entries.first.timestamp;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
-    final iconColor = WeatherCodeUtils.color(period.weatherCode);
-    final description = WeatherCodeUtils.description(period.weatherCode);
+    final entries = widget.period.hourlyEntries;
 
-    final averageTemp =
-        UnitConverter.temperatureDisplay(period.averageTemperature, settings.temperatureUnit);
-    final highTemp =
-        UnitConverter.temperatureDisplay(period.maxTemperature, settings.temperatureUnit);
-    final lowTemp =
-        UnitConverter.temperatureDisplay(period.minTemperature, settings.temperatureUnit);
-    final humidity = '${period.humidity.round()}%';
-    final wind =
-        UnitConverter.windSpeedDisplay(period.windSpeed, settings.windSpeedUnit);
-    final precipitation = UnitConverter.precipitationDisplay(
-        period.precipitation, settings.precipitationUnit);
-    final pressure =
-        UnitConverter.pressureDisplay(period.pressure, settings.pressureUnit);
+    ForecastHourlyEntry? selectedEntry;
+    if (_selectedTimestamp != null) {
+      selectedEntry = widget.period.entryAt(_selectedTimestamp!);
+    }
+    selectedEntry ??= widget.period.nearestUpcomingEntry();
+    selectedEntry ??= entries.isNotEmpty ? entries.first : null;
 
+    final selectedWeatherCode = selectedEntry?.weatherCode ?? widget.period.weatherCode;
+    final iconColor = WeatherCodeUtils.color(selectedWeatherCode);
+    final description = WeatherCodeUtils.description(selectedWeatherCode);
+
+    final temperatureValue = selectedEntry?.temperature ?? widget.period.averageTemperature;
+    final temperatureDisplay = UnitConverter.temperatureDisplay(
+      temperatureValue,
+      widget.settings.temperatureUnit,
+    );
+
+    final highTemp = UnitConverter.temperatureDisplay(
+      widget.period.maxTemperature,
+      widget.settings.temperatureUnit,
+    );
+    final lowTemp = UnitConverter.temperatureDisplay(
+      widget.period.minTemperature,
+      widget.settings.temperatureUnit,
+    );
+
+    final humidityValue = selectedEntry?.humidity ?? widget.period.humidity;
+    final humidityDisplay = '${humidityValue.round()}%';
+
+    final windValue = selectedEntry?.windSpeed ?? widget.period.windSpeed;
+    final windDisplay = UnitConverter.windSpeedDisplay(
+      windValue,
+      widget.settings.windSpeedUnit,
+    );
+
+    final precipitationValue = selectedEntry?.precipitation ?? widget.period.precipitation;
+    final precipitationDisplay = UnitConverter.precipitationDisplay(
+      precipitationValue,
+      widget.settings.precipitationUnit,
+    );
+
+    final pressureValue = selectedEntry?.pressure ?? widget.period.pressure;
+    final pressureDisplay = UnitConverter.pressureDisplay(
+      pressureValue,
+      widget.settings.pressureUnit,
+    );
+
+    final selectedTimestamp = selectedEntry?.timestamp;
     return Padding(
-      padding: EdgeInsets.only(bottom: showDivider ? 12 : 0),
+      padding: EdgeInsets.only(bottom: widget.showDivider ? 12 : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(WeatherCodeUtils.icon(period.weatherCode),
-                  size: 28, color: iconColor),
+              Icon(
+                WeatherCodeUtils.icon(selectedWeatherCode),
+                size: 28,
+                color: iconColor,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      period.dayLabel,
+                      widget.period.dayLabel,
                       style: textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
@@ -254,16 +333,34 @@ class _ForecastPeriodTile extends StatelessWidget {
                       description,
                       style: textTheme.bodySmall,
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'High / Low: $highTemp / $lowTemp',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: textTheme.bodySmall?.color?.withOpacity(0.7),
+                      ),
+                    ),
                   ],
                 ),
               ),
               Text(
-                averageTemp,
+                temperatureDisplay,
                 style: textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
             ],
           ),
+          if (entries.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _HourDropdown(
+              entries: entries,
+              selected: selectedTimestamp,
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _selectedTimestamp = value);
+              },
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 12,
@@ -271,38 +368,78 @@ class _ForecastPeriodTile extends StatelessWidget {
             children: [
               _ForecastMetric(
                 icon: Icons.thermostat_outlined,
-                label: 'High / Low',
-                value: '$highTemp / $lowTemp',
+                label: 'Temperature',
+                value: temperatureDisplay,
               ),
               _ForecastMetric(
                 icon: Icons.water_drop_outlined,
                 label: 'Humidity',
-                value: humidity,
+                value: humidityDisplay,
               ),
               _ForecastMetric(
                 icon: Icons.air,
                 label: 'Wind',
-                value: wind,
+                value: windDisplay,
               ),
               _ForecastMetric(
                 icon: Icons.umbrella_outlined,
                 label: 'Precip.',
-                value: precipitation,
+                value: precipitationDisplay,
               ),
               _ForecastMetric(
                 icon: Icons.speed,
                 label: 'Pressure',
-                value: pressure,
+                value: pressureDisplay,
               ),
             ],
           ),
-          if (showDivider)
+          if (widget.showDivider)
             const Padding(
               padding: EdgeInsets.only(top: 12),
               child: Divider(),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _HourDropdown extends StatelessWidget {
+  const _HourDropdown({
+    required this.entries,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<ForecastHourlyEntry> entries;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final items = entries
+        .map(
+          (entry) => DropdownMenuItem<DateTime>(
+            value: entry.timestamp,
+            child: Text(TimeOfDay.fromDateTime(entry.timestamp).format(context)),
+          ),
+        )
+        .toList();
+
+    return Row(
+      children: [
+        Icon(Icons.schedule, size: 18, color: colorScheme.primary),
+        const SizedBox(width: 8),
+        DropdownButtonHideUnderline(
+          child: DropdownButton<DateTime>(
+            value: selected ?? entries.first.timestamp,
+            items: items,
+            onChanged: onChanged,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
     );
   }
 }

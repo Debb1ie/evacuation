@@ -142,6 +142,7 @@ class ForecastProvider with ChangeNotifier {
 
       final bucket = buckets.putIfAbsent(dayKey, () => _ForecastAccumulator());
       bucket.add(
+        timestamp: timestamp,
         temperature: i < temperatures.length ? temperatures[i] : null,
         humidity: i < humidities.length ? humidities[i] : null,
         windSpeed: i < winds.length ? winds[i] : null,
@@ -217,6 +218,7 @@ class ForecastProvider with ChangeNotifier {
 }
 
 class _ForecastAccumulator {
+  final List<ForecastHourlyEntry> _entries = [];
   final List<double> _temperatures = [];
   final List<double> _humidities = [];
   final List<double> _windSpeeds = [];
@@ -225,6 +227,7 @@ class _ForecastAccumulator {
   final Map<int, int> _weatherCounts = {};
 
   void add({
+    required DateTime timestamp,
     double? temperature,
     double? humidity,
     double? windSpeed,
@@ -232,6 +235,26 @@ class _ForecastAccumulator {
     double? pressure,
     int? weatherCode,
   }) {
+    if (temperature == null &&
+        humidity == null &&
+        windSpeed == null &&
+        precipitation == null &&
+        pressure == null &&
+        weatherCode == null) {
+      return;
+    }
+
+    _entries.add(
+      ForecastHourlyEntry(
+        timestamp: timestamp,
+        temperature: temperature,
+        humidity: humidity,
+        windSpeed: windSpeed,
+        precipitation: precipitation,
+        pressure: pressure,
+        weatherCode: weatherCode,
+      ),
+    );
     if (temperature != null) _temperatures.add(temperature);
     if (humidity != null) _humidities.add(humidity);
     if (windSpeed != null) _windSpeeds.add(windSpeed);
@@ -243,7 +266,7 @@ class _ForecastAccumulator {
   }
 
   ForecastPeriod? build(DateTime date) {
-    if (_temperatures.isEmpty) return null;
+    if (_temperatures.isEmpty || _entries.isEmpty) return null;
 
     final avgTemp =
         _temperatures.reduce((value, element) => value + element) /
@@ -285,6 +308,9 @@ class _ForecastAccumulator {
           .key;
     }
 
+    final sortedEntries = List<ForecastHourlyEntry>.from(_entries)
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+
     return ForecastPeriod(
       date: date,
       averageTemperature: avgTemp,
@@ -295,6 +321,7 @@ class _ForecastAccumulator {
       precipitation: totalPrecipitation,
       pressure: avgPressure,
       weatherCode: weatherCode,
+      hourlyEntries: sortedEntries,
     );
   }
 }
@@ -310,7 +337,8 @@ class ForecastPeriod {
     required this.precipitation,
     required this.pressure,
     required this.weatherCode,
-  });
+    required List<ForecastHourlyEntry> hourlyEntries,
+  }) : hourlyEntries = List.unmodifiable(hourlyEntries);
 
   final DateTime date;
   final double averageTemperature;
@@ -321,6 +349,27 @@ class ForecastPeriod {
   final double precipitation;
   final double pressure;
   final int? weatherCode;
+  final List<ForecastHourlyEntry> hourlyEntries;
+
+  ForecastHourlyEntry? entryAt(DateTime timestamp) {
+    for (final entry in hourlyEntries) {
+      if (entry.timestamp.isAtSameMomentAs(timestamp)) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  ForecastHourlyEntry? nearestUpcomingEntry([DateTime? reference]) {
+    if (hourlyEntries.isEmpty) return null;
+    final base = reference ?? DateTime.now();
+    for (final entry in hourlyEntries) {
+      if (!entry.timestamp.isBefore(base)) {
+        return entry;
+      }
+    }
+    return hourlyEntries.last;
+  }
 
   static const _weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -338,4 +387,24 @@ class ForecastPeriod {
     }
     return '${target.month}/${target.day}';
   }
+}
+
+class ForecastHourlyEntry {
+  const ForecastHourlyEntry({
+    required this.timestamp,
+    this.temperature,
+    this.humidity,
+    this.windSpeed,
+    this.precipitation,
+    this.pressure,
+    this.weatherCode,
+  });
+
+  final DateTime timestamp;
+  final double? temperature;
+  final double? humidity;
+  final double? windSpeed;
+  final double? precipitation;
+  final double? pressure;
+  final int? weatherCode;
 }
