@@ -61,7 +61,10 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 40), // The space for the FAB
             // --- Evacuation Icon (Index 2) ---
             IconButton(
-              icon: Icon(Icons.emergency_outlined, color: _pageIndex == 2 ? Theme.of(context).primaryColor : Colors.grey),
+              icon: ImageIcon(
+                const AssetImage('assets/icons/ambulance_icon.png'),
+                color: _pageIndex == 2 ? Theme.of(context).primaryColor : Colors.grey,
+              ),
               onPressed: () => _onItemTapped(2),
             ),
             // --- Profile Icon (Index 3) ---
