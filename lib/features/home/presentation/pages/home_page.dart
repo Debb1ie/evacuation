@@ -31,6 +31,13 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
+    // Define colors based on theme
+    final bottomNavBarColor = isDarkMode ? Colors.green.shade700 : null;
+    final activeIconColor = isDarkMode ? Colors.white : Theme.of(context).primaryColor;
+    final inactiveIconColor = isDarkMode ? Colors.green.shade200 : Colors.grey;
+
     return Scaffold(
       body: _pages[_pageIndex],
       
@@ -45,17 +52,24 @@ class _HomePageState extends State<HomePage> {
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(),
         notchMargin: 8.0,
+        color: bottomNavBarColor,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: <Widget>[
             // --- Home Icon (Index 0) ---
             IconButton(
-              icon: Icon(Icons.home, color: _pageIndex == 0 ? Theme.of(context).primaryColor : Colors.grey),
+              icon: Icon(
+                Icons.home, 
+                color: _pageIndex == 0 ? activeIconColor : inactiveIconColor
+              ),
               onPressed: () => _onItemTapped(0),
             ),
             // --- Grid/Dashboard Icon (Index 1) ---
             IconButton(
-              icon: Icon(Icons.grid_view_rounded, color: _pageIndex == 1 ? Theme.of(context).primaryColor : Colors.grey),
+              icon: Icon(
+                Icons.grid_view_rounded, 
+                color: _pageIndex == 1 ? activeIconColor : inactiveIconColor
+              ),
               onPressed: () => _onItemTapped(1),
             ),
             const SizedBox(width: 40), // The space for the FAB
@@ -63,13 +77,16 @@ class _HomePageState extends State<HomePage> {
             IconButton(
               icon: ImageIcon(
                 const AssetImage('assets/icons/ambulance_icon.png'),
-                color: _pageIndex == 2 ? Theme.of(context).primaryColor : Colors.grey,
+                color: _pageIndex == 2 ? activeIconColor : inactiveIconColor,
               ),
               onPressed: () => _onItemTapped(2),
             ),
             // --- Profile Icon (Index 3) ---
             IconButton(
-              icon: Icon(Icons.person, color: _pageIndex == 3 ? Theme.of(context).primaryColor : Colors.grey),
+              icon: Icon(
+                Icons.person, 
+                color: _pageIndex == 3 ? activeIconColor : inactiveIconColor
+              ),
               onPressed: () => _onItemTapped(3),
             ),
           ],
