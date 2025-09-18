@@ -22,35 +22,30 @@ class MainHomePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
 
-      body: Stack(
-        children: [
-          Consumer3<StationProvider, SettingsViewModel, WaterLevelProvider>(
-            builder: (context, stationProvider, settingsProvider, waterProvider, child) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _Header(),
-                    const SizedBox(height: 60),
-                    _LocationHeader(provider: stationProvider),
-                    const SizedBox(height: 16),
-                    const _ImageCardListView(),
-                    const SizedBox(height: 24),
-                    const _SectionTitle(title: 'Data', subtitle: '(See Weather Updates)'),
-                    const SizedBox(height: 16),
-                    _DataSection(
-                      stationProvider: stationProvider,
-                      settingsProvider: settingsProvider,
-                      waterProvider: waterProvider, 
-                    ),
-                    const SizedBox(height: 100),
-                  ],
+      body: Consumer3<StationProvider, SettingsViewModel, WaterLevelProvider>(
+        builder: (context, stationProvider, settingsProvider, waterProvider, child) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Header(),
+                const SizedBox(height: 16),
+                _LocationHeader(provider: stationProvider),
+                const SizedBox(height: 16),
+                const _ImageCardListView(),
+                const SizedBox(height: 24),
+                const _SectionTitle(title: 'Data', subtitle: '(See Weather Updates)'),
+                const SizedBox(height: 16),
+                _DataSection(
+                  stationProvider: stationProvider,
+                  settingsProvider: settingsProvider,
+                  waterProvider: waterProvider, 
                 ),
-              );
-            },
-          ),
-          const _SearchBar(),
-        ],
+                const SizedBox(height: 100),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -287,64 +282,6 @@ class WaveClipper extends CustomClipper<Path> {
   bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }
 
-//  Search Bar
-class _SearchBar extends StatelessWidget {
-  const _SearchBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      top: 180,
-      left: 16,
-      right: 16,
-      child: GestureDetector(
-        onTap: () async {
-          // Get the provider and the list of all stations BEFORE showing the search.
-          final provider = context.read<StationProvider>();
-          final allStations = provider.stations;
-
-          //  opens the search page. It waits here until a result is selected.
-          final Station? selectedStation = await showSearch<Station?>(
-            context: context,
-            delegate: StationSearchDelegate(allStations: allStations),
-          );
-
-          // After the user selects a station, the 'selectedStation' will have a value.
-          if (selectedStation != null) {
-            // Tell the provider to update the app with the newly selected station.
-            provider.selectStation(selectedStation);
-          }
-        },
-        // This container is styled to look exactly like a TextField.
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(30),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.search, color: Colors.grey),
-              const SizedBox(width: 8),
-              Text(
-                'Search for a Location or River',
-                style: TextStyle(color: Colors.grey[600], fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // Horizontally scrolling image cards
 class _ImageCardListView extends StatelessWidget {
   const _ImageCardListView();
@@ -426,4 +363,3 @@ class _LocationImageCard extends StatelessWidget {
     );
   }
 }
-
