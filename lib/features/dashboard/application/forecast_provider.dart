@@ -108,7 +108,7 @@ class ForecastProvider with ChangeNotifier {
     required double longitude,
   }) async {
     final uri = Uri.parse(
-      'https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,pressure_msl,weathercode&forecast_days=5&timezone=auto',
+      'https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,precipitation,pressure_msl,weathercode&daily=wind_gusts_10m_max&forecast_days=5&timezone=auto',
     );
     final response = await _client.get(uri);
     if (response.statusCode != 200) {
@@ -121,15 +121,24 @@ class ForecastProvider with ChangeNotifier {
 
   List<ForecastPeriod> _buildForecastPeriods(Map<String, dynamic> data) {
     final hourly = data['hourly'] as Map<String, dynamic>?;
+    final daily = data['daily'] as Map<String, dynamic>?;
     if (hourly == null) return [];
 
     final times = _parseTimeList(hourly['time']);
     final temperatures = _parseDoubleList(hourly['temperature_2m']);
     final humidities = _parseDoubleList(hourly['relative_humidity_2m']);
+    final dewPoints = _parseDoubleList(hourly['dew_point_2m']);
     final winds = _parseDoubleList(hourly['wind_speed_10m']);
+    final windDirections = _parseDoubleList(hourly['wind_direction_10m']);
+    final windGusts = _parseDoubleList(hourly['wind_gusts_10m']);
+    final cloudCovers = _parseDoubleList(hourly['cloud_cover']);
     final precipitations = _parseDoubleList(hourly['precipitation']);
     final pressures = _parseDoubleList(hourly['pressure_msl']);
     final weatherCodes = _parseIntList(hourly['weathercode']);
+
+    // Parse daily wind gusts
+    final dailyWindGusts = daily != null ? _parseDoubleList(daily['wind_gusts_10m_max']) : <double?>[];
+    final dailyTimes = daily != null ? _parseTimeList(daily['time']) : <DateTime>[];
 
     final buckets = <DateTime, _ForecastAccumulator>{};
     final now = DateTime.now();
@@ -141,14 +150,30 @@ class ForecastProvider with ChangeNotifier {
       if (dayKey.isBefore(today)) continue;
 
       final bucket = buckets.putIfAbsent(dayKey, () => _ForecastAccumulator());
+      
+      // Find daily wind gust for this day
+      double? dailyWindGust;
+      for (var j = 0; j < dailyTimes.length; j++) {
+        final dailyDate = DateTime(dailyTimes[j].year, dailyTimes[j].month, dailyTimes[j].day);
+        if (dailyDate.isAtSameMomentAs(dayKey) && j < dailyWindGusts.length) {
+          dailyWindGust = dailyWindGusts[j];
+          break;
+        }
+      }
+
       bucket.add(
         timestamp: timestamp,
         temperature: i < temperatures.length ? temperatures[i] : null,
         humidity: i < humidities.length ? humidities[i] : null,
+        dewPoint: i < dewPoints.length ? dewPoints[i] : null,
         windSpeed: i < winds.length ? winds[i] : null,
+        windDirection: i < windDirections.length ? windDirections[i] : null,
+        windGusts: i < windGusts.length ? windGusts[i] : null,
+        cloudCover: i < cloudCovers.length ? cloudCovers[i] : null,
         precipitation: i < precipitations.length ? precipitations[i] : null,
         pressure: i < pressures.length ? pressures[i] : null,
         weatherCode: i < weatherCodes.length ? weatherCodes[i] : null,
+        dailyWindGust: dailyWindGust,
       );
     }
 
@@ -221,23 +246,37 @@ class _ForecastAccumulator {
   final List<ForecastHourlyEntry> _entries = [];
   final List<double> _temperatures = [];
   final List<double> _humidities = [];
+  final List<double> _dewPoints = [];
   final List<double> _windSpeeds = [];
+  final List<double> _windDirections = [];
+  final List<double> _windGusts = [];
+  final List<double> _cloudCovers = [];
   final List<double> _precipitations = [];
   final List<double> _pressures = [];
   final Map<int, int> _weatherCounts = {};
+  double? _dailyWindGust;
 
   void add({
     required DateTime timestamp,
     double? temperature,
     double? humidity,
+    double? dewPoint,
     double? windSpeed,
+    double? windDirection,
+    double? windGusts,
+    double? cloudCover,
     double? precipitation,
     double? pressure,
     int? weatherCode,
+    double? dailyWindGust,
   }) {
     if (temperature == null &&
         humidity == null &&
+        dewPoint == null &&
         windSpeed == null &&
+        windDirection == null &&
+        windGusts == null &&
+        cloudCover == null &&
         precipitation == null &&
         pressure == null &&
         weatherCode == null) {
@@ -249,19 +288,31 @@ class _ForecastAccumulator {
         timestamp: timestamp,
         temperature: temperature,
         humidity: humidity,
+        dewPoint: dewPoint,
         windSpeed: windSpeed,
+        windDirection: windDirection,
+        windGusts: windGusts,
+        cloudCover: cloudCover,
         precipitation: precipitation,
         pressure: pressure,
         weatherCode: weatherCode,
       ),
     );
+    
     if (temperature != null) _temperatures.add(temperature);
     if (humidity != null) _humidities.add(humidity);
+    if (dewPoint != null) _dewPoints.add(dewPoint);
     if (windSpeed != null) _windSpeeds.add(windSpeed);
+    if (windDirection != null) _windDirections.add(windDirection);
+    if (windGusts != null) _windGusts.add(windGusts);
+    if (cloudCover != null) _cloudCovers.add(cloudCover);
     if (precipitation != null) _precipitations.add(precipitation);
     if (pressure != null) _pressures.add(pressure);
     if (weatherCode != null) {
       _weatherCounts[weatherCode] = (_weatherCounts[weatherCode] ?? 0) + 1;
+    }
+    if (dailyWindGust != null) {
+      _dailyWindGust = dailyWindGust;
     }
   }
 
@@ -281,11 +332,47 @@ class _ForecastAccumulator {
               _humidities.length;
     }
 
+    double avgDewPoint = 0;
+    if (_dewPoints.isNotEmpty) {
+      avgDewPoint =
+          _dewPoints.reduce((value, element) => value + element) /
+              _dewPoints.length;
+    }
+
     double avgWind = 0;
     if (_windSpeeds.isNotEmpty) {
       avgWind =
           _windSpeeds.reduce((value, element) => value + element) /
               _windSpeeds.length;
+    }
+
+    double avgWindDirection = 0;
+    if (_windDirections.isNotEmpty) {
+      // Calculate circular mean for wind direction
+      double sinSum = 0;
+      double cosSum = 0;
+      for (final direction in _windDirections) {
+        final radians = direction * pi / 180;
+        sinSum += sin(radians);
+        cosSum += cos(radians);
+      }
+      avgWindDirection = (atan2(sinSum, cosSum) * 180 / pi + 360) % 360;
+    }
+
+    double maxWindGust = 0;
+    if (_windGusts.isNotEmpty) {
+      maxWindGust = _windGusts.reduce(max);
+    }
+    // Use daily wind gust if available and higher
+    if (_dailyWindGust != null && _dailyWindGust! > maxWindGust) {
+      maxWindGust = _dailyWindGust!;
+    }
+
+    double avgCloudCover = 0;
+    if (_cloudCovers.isNotEmpty) {
+      avgCloudCover =
+          _cloudCovers.reduce((value, element) => value + element) /
+              _cloudCovers.length;
     }
 
     double totalPrecipitation = 0;
@@ -317,7 +404,11 @@ class _ForecastAccumulator {
       minTemperature: minTemp,
       maxTemperature: maxTemp,
       humidity: avgHumidity,
+      dewPoint: avgDewPoint,
       windSpeed: avgWind,
+      windDirection: avgWindDirection,
+      windGusts: maxWindGust,
+      cloudCover: avgCloudCover,
       precipitation: totalPrecipitation,
       pressure: avgPressure,
       weatherCode: weatherCode,
@@ -333,7 +424,11 @@ class ForecastPeriod {
     required this.minTemperature,
     required this.maxTemperature,
     required this.humidity,
+    required this.dewPoint,
     required this.windSpeed,
+    required this.windDirection,
+    required this.windGusts,
+    required this.cloudCover,
     required this.precipitation,
     required this.pressure,
     required this.weatherCode,
@@ -345,7 +440,11 @@ class ForecastPeriod {
   final double minTemperature;
   final double maxTemperature;
   final double humidity;
+  final double dewPoint;
   final double windSpeed;
+  final double windDirection;
+  final double windGusts;
+  final double cloudCover;
   final double precipitation;
   final double pressure;
   final int? weatherCode;
@@ -394,7 +493,11 @@ class ForecastHourlyEntry {
     required this.timestamp,
     this.temperature,
     this.humidity,
+    this.dewPoint,
     this.windSpeed,
+    this.windDirection,
+    this.windGusts,
+    this.cloudCover,
     this.precipitation,
     this.pressure,
     this.weatherCode,
@@ -403,7 +506,11 @@ class ForecastHourlyEntry {
   final DateTime timestamp;
   final double? temperature;
   final double? humidity;
+  final double? dewPoint;
   final double? windSpeed;
+  final double? windDirection;
+  final double? windGusts;
+  final double? cloudCover;
   final double? precipitation;
   final double? pressure;
   final int? weatherCode;

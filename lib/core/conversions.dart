@@ -21,6 +21,11 @@ class UnitConverter {
     }
   }
 
+  // --- DEW POINT (using same logic as temperature) ---
+  static String dewPointDisplay(double dewPointCelsius, TemperatureUnit toUnit) {
+    return temperatureDisplay(dewPointCelsius, toUnit);
+  }
+
   // --- WIND SPEED ---
   static double convertWindSpeed(double valueKmh, WindSpeedUnit toUnit) {
     switch (toUnit) {
@@ -44,6 +49,21 @@ class UnitConverter {
         return '$convertedValue knots';
     }
   }
+
+  // --- WIND DIRECTION ---
+  static String windDirectionDisplay(double degrees) {
+    const directions = [
+      'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+      'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'
+    ];
+    final index = ((degrees + 11.25) / 22.5).floor() % 16;
+    return '${directions[index]} (${degrees.round()}°)';
+  }
+
+  // --- CLOUD COVER ---
+  static String cloudCoverDisplay(double percentage) {
+    return '${percentage.round()}%';
+  }
   
   // --- PRECIPITATION ---
   static double convertPrecipitation(double valueMm, PrecipitationUnit toUnit) {
@@ -64,8 +84,6 @@ class UnitConverter {
         return '$convertedValue in';
     }
   }
-
-
 
   // --- PRESSURE ---
   static double convertPressure(double valueHpa, PressureUnit toUnit) {

@@ -286,11 +286,29 @@ class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
     final humidityValue = selectedEntry?.humidity ?? widget.period.humidity;
     final humidityDisplay = '${humidityValue.round()}%';
 
+    final dewPointValue = selectedEntry?.dewPoint ?? widget.period.dewPoint;
+    final dewPointDisplay = dewPointValue > 0 ? UnitConverter.dewPointDisplay(
+      dewPointValue,
+      widget.settings.temperatureUnit,
+    ) : 'N/A';
+
     final windValue = selectedEntry?.windSpeed ?? widget.period.windSpeed;
     final windDisplay = UnitConverter.windSpeedDisplay(
       windValue,
       widget.settings.windSpeedUnit,
     );
+
+    final windDirectionValue = selectedEntry?.windDirection ?? widget.period.windDirection;
+    final windDirectionDisplay = windDirectionValue > 0 ? UnitConverter.windDirectionDisplay(windDirectionValue) : 'N/A';
+
+    final windGustsValue = selectedEntry?.windGusts ?? widget.period.windGusts;
+    final windGustsDisplay = windGustsValue > 0 ? UnitConverter.windSpeedDisplay(
+      windGustsValue,
+      widget.settings.windSpeedUnit,
+    ) : 'N/A';
+
+    final cloudCoverValue = selectedEntry?.cloudCover ?? widget.period.cloudCover;
+    final cloudCoverDisplay = UnitConverter.cloudCoverDisplay(cloudCoverValue);
 
     final precipitationValue = selectedEntry?.precipitation ?? widget.period.precipitation;
     final precipitationDisplay = UnitConverter.precipitationDisplay(
@@ -343,10 +361,33 @@ class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
                   ],
                 ),
               ),
-              Text(
-                temperatureDisplay,
-                style: textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    temperatureDisplay,
+                    style: textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.cloud_outlined,
+                        size: 14,
+                        color: textTheme.bodySmall?.color?.withOpacity(0.7),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        cloudCoverDisplay,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: textTheme.bodySmall?.color?.withOpacity(0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -363,8 +404,8 @@ class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
           ],
           const SizedBox(height: 12),
           Wrap(
-            spacing: 12,
-            runSpacing: 12,
+            spacing: 10,
+            runSpacing: 10,
             children: [
               _ForecastMetric(
                 icon: Icons.thermostat_outlined,
@@ -377,9 +418,29 @@ class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
                 value: humidityDisplay,
               ),
               _ForecastMetric(
+                icon: Icons.water_outlined,
+                label: 'Dew Point',
+                value: dewPointDisplay,
+              ),
+              _ForecastMetric(
                 icon: Icons.air,
                 label: 'Wind',
                 value: windDisplay,
+              ),
+              _ForecastMetric(
+                icon: Icons.navigation_outlined,
+                label: 'Wind Dir.',
+                value: windDirectionDisplay.split(' ')[0], // Show only direction
+              ),
+              _ForecastMetric(
+                icon: Icons.air_sharp,
+                label: 'Wind Gusts',
+                value: windGustsDisplay,
+              ),
+              _ForecastMetric(
+                icon: Icons.cloud_outlined,
+                label: 'Cloud Cover',
+                value: cloudCoverDisplay,
               ),
               _ForecastMetric(
                 icon: Icons.umbrella_outlined,
@@ -462,27 +523,27 @@ class _ForecastMetric extends StatelessWidget {
     final background = colorScheme.primary.withOpacity(0.08);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: colorScheme.primary),
-          const SizedBox(width: 8),
+          Icon(icon, size: 16, color: colorScheme.primary),
+          const SizedBox(width: 6),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 label,
-                style: theme.textTheme.labelSmall,
+                style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
               ),
               Text(
                 value,
-                style: theme.textTheme.bodyMedium
+                style: theme.textTheme.bodySmall
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
