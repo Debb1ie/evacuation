@@ -1,25 +1,62 @@
 import 'package:http/http.dart' as http;
+
+import '../models/forecast_model.dart';
 import '../models/weather_model.dart';
 
 abstract class WeatherRemoteDataSource {
-  Future<WeatherModel> getCurrentWeather();
+  Future<WeatherModel> getCurrentWeather({required double latitude, required double longitude});
+  Future<ForecastModel> getForecast({
+    required double latitude,
+    required double longitude,
+    int days = 7,
+  });
 }
 
 class WeatherRemoteDataSourceImpl implements WeatherRemoteDataSource {
   final http.Client client;
   WeatherRemoteDataSourceImpl({required this.client});
 
-  final String apiUrl =
-      "https://api.open-meteo.com/v1/forecast?latitude=14.67&longitude=121.10&hourly=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m&forecast_days=1";
-
   @override
-  Future<WeatherModel> getCurrentWeather() async {
+  Future<WeatherModel> getCurrentWeather({required double latitude, required double longitude}) async {
+    final apiUrl =
+        "https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&hourly=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m,weathercode&forecast_days=1";
+
     final response = await client.get(Uri.parse(apiUrl));
 
     if (response.statusCode == 200) {
       return WeatherModel.fromJson(response.body);
     } else {
       throw Exception('Failed to load weather data');
+    }
+  }
+
+  @override
+  Future<ForecastModel> getForecast({
+    required double latitude,
+    required double longitude,
+    int days = 7,
+  }) async {
+    final uri = Uri.https(
+      'api.open-meteo.com',
+      '/v1/forecast',
+      {
+        'latitude': latitude.toString(),
+        'longitude': longitude.toString(),
+        'hourly':
+            'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,cloudcover',
+        'daily':
+            'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,weathercode',
+        'forecast_days': days.toString(),
+        'timezone': 'auto',
+      },
+    );
+
+    final response = await client.get(uri);
+
+    if (response.statusCode == 200) {
+      return ForecastModel.fromJson(response.body);
+    } else {
+      throw Exception('Failed to load weather forecast data');
     }
   }
 }

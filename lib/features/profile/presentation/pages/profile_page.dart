@@ -12,9 +12,7 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => SettingsViewModel(),
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: const Text('Settings'),
         ),
@@ -43,10 +41,33 @@ class ProfilePage extends StatelessWidget {
                 _buildSectionHeader('Theme Color'),
                 const SizedBox(height: 16),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    _buildThemeButton(context, 'Light', Icons.wb_sunny, true),
-                    _buildThemeButton(context, 'Dark', Icons.nightlight_round, false),
+                    _buildThemeOption(
+                      context,
+                      'Default',
+                      Icons.brightness_auto,
+                      ThemeMode.system,
+                      model.themeMode,
+                      model.setThemeMode,
+                    ),
+                    const SizedBox(width: 12),
+                    _buildThemeOption(
+                      context,
+                      'Light',
+                      Icons.wb_sunny,
+                      ThemeMode.light,
+                      model.themeMode,
+                      model.setThemeMode,
+                    ),
+                    const SizedBox(width: 12),
+                    _buildThemeOption(
+                      context,
+                      'Dark',
+                      Icons.nightlight_round,
+                      ThemeMode.dark,
+                      model.themeMode,
+                      model.setThemeMode,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -88,7 +109,7 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 32),
                  ElevatedButton(
                   onPressed: () async {
-                    context.read<AuthService>().logout();
+                    context.read<AuthService>().signOut();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red, // Making it stand out
@@ -99,7 +120,6 @@ class ProfilePage extends StatelessWidget {
             );
           },
         ),
-      ),
     );
   }
 
@@ -113,13 +133,52 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildThemeButton(BuildContext context, String title, IconData icon, bool isSelected) {
-    return Column(
-      children: [
-        Icon(icon, size: 32, color: isSelected ? Colors.green : Colors.grey),
-        const SizedBox(height: 4),
-        Text(title, style: TextStyle(color: isSelected ? Colors.green : Colors.grey)),
-      ],
+ Widget _buildThemeOption(
+    BuildContext context,
+    String title,
+    IconData icon,
+    ThemeMode mode,
+    ThemeMode selectedMode,
+    ValueChanged<ThemeMode> onSelected,
+  ) {
+    final isSelected = selectedMode == mode;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Expanded(
+      child: InkWell(
+        onTap: () => onSelected(mode),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color:
+                isSelected ? colorScheme.primary.withOpacity(0.1) : Colors.transparent,
+            border: Border.all(
+              color: isSelected ? colorScheme.primary : colorScheme.outline,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: isSelected
+                    ? colorScheme.primary
+                    : colorScheme.onSurface.withOpacity(0.6),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

@@ -5,18 +5,60 @@ import 'package:marikina_flood_forecast/core/constants.dart';
 import 'package:marikina_flood_forecast/core/router.dart';
 import 'package:marikina_flood_forecast/core/theme.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
+import 'package:marikina_flood_forecast/features/home/data/datasources/weather_remote_data_source.dart';
+import 'package:marikina_flood_forecast/features/home/data/repositories/weather_repository_impl.dart';
+import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'services/water_api_client.dart';
+import 'features/dashboard/application/water_level_provider.dart';
+import 'features/dashboard/application/forecast_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Load environment variables
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    debugPrint('Could not load .env file: $e');
+  }
+  
   await Supabase.initialize(
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
   
+  final httpClient = http.Client();
+  final weatherRepository = WeatherRepositoryImpl(
+    remoteDataSource: WeatherRemoteDataSourceImpl(client: httpClient),
+  );
+  final waterApiClient = WaterApiClient();
+
   runApp(
-    ChangeNotifierProvider.value(
-      value: authService, // Use the instance from router.dart
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: authService),
+        // Add the new StationProvider
+        ChangeNotifierProvider(
+          create: (_) => StationProvider(weatherRepository),
+        ),
+        ChangeNotifierProxyProvider<StationProvider, ForecastProvider>(
+          create: (_) => ForecastProvider(client: httpClient),
+          update: (_, station, forecast) => forecast!
+            ..syncWithStation(
+              station.selectedStation,
+              station.weatherVersion,
+            ),
+        ),
+        ChangeNotifierProvider(create: (_) => SettingsViewModel()),
+        ChangeNotifierProxyProvider<StationProvider, WaterLevelProvider>(
+          create: (_) => WaterLevelProvider(waterApiClient),
+          update: (_, station, water) =>
+              water!..updateStation(station.selectedStation.name),
+        ),
+      ],
       child: const MyApp(),
     ),
   );
@@ -27,11 +69,12 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeMode = context.watch<SettingsViewModel>().themeMode;
     return MaterialApp.router(
       title: 'Flood Forecasting App',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // Or ThemeMode.light, ThemeMode.dark
+      themeMode: themeMode,
       routerConfig: router,
     );
   }
