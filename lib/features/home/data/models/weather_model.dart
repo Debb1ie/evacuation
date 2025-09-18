@@ -64,7 +64,6 @@ class HourlyData {
       weatherCode:
           weathercode.isNotEmpty ? weathercode[currentIndex] : null,
       // placeholder for river level for now.
-      riverLevel: 13.2,
     );
   }
 }
@@ -72,7 +71,6 @@ class HourlyData {
 // simplified "Entity" that UI will use.
 // it doesn't care about lists or parsing, just the final values.
 class CurrentWeather {
-  final double riverLevel;
   final double temperature;
   final double precipitation;
   final int humidity;
@@ -80,7 +78,6 @@ class CurrentWeather {
   final int? weatherCode;
 
   CurrentWeather({
-    required this.riverLevel,
     required this.temperature,
     required this.precipitation,
     required this.humidity,

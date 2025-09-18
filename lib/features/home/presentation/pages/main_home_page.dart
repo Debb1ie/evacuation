@@ -12,6 +12,7 @@ import '../widgets/data_item_widget.dart';
 import '../widgets/station_search_delegate.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import 'package:marikina_flood_forecast/core/conversions.dart';
+import 'package:marikina_flood_forecast/features/dashboard/application/water_level_provider.dart';
 
 class MainHomePage extends StatelessWidget {
   const MainHomePage({super.key});
@@ -20,12 +21,11 @@ class MainHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      //  Stack and other static parts of the UI are outside the consumer.
+
       body: Stack(
         children: [
-          // wrap only the part of the tree that changes.
-          Consumer2<StationProvider, SettingsViewModel>(
-            builder: (context, stationProvider, settingsProvider, child) {
+          Consumer3<StationProvider, SettingsViewModel, WaterLevelProvider>(
+            builder: (context, stationProvider, settingsProvider, waterProvider, child) {
               return SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,6 +41,7 @@ class MainHomePage extends StatelessWidget {
                     _DataSection(
                       stationProvider: stationProvider,
                       settingsProvider: settingsProvider,
+                      waterProvider: waterProvider, 
                     ),
                     const SizedBox(height: 100),
                   ],
@@ -48,7 +49,6 @@ class MainHomePage extends StatelessWidget {
               );
             },
           ),
-          //static and doesn't need to be in the consumer.
           const _SearchBar(),
         ],
       ),
@@ -107,11 +107,12 @@ class _LocationHeader extends StatelessWidget {
 class _DataSection extends StatelessWidget {
   final StationProvider stationProvider;
   final SettingsViewModel settingsProvider;
-  const _DataSection({required this.stationProvider, required this.settingsProvider});
+  final WaterLevelProvider waterProvider;
+  const _DataSection({required this.stationProvider, required this.settingsProvider, required this.waterProvider});
 
   @override
   Widget build(BuildContext context) {
-    if (stationProvider.isLoading) {
+    if (stationProvider.isLoading || waterProvider.isLoading) {
       return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
     }
     if (stationProvider.errorMessage != null) {
@@ -121,6 +122,10 @@ class _DataSection extends StatelessWidget {
       return _DataIconListView(
         weather: stationProvider.weatherData!,
         settings: settingsProvider,
+        waterLevel: waterProvider.points.isNotEmpty 
+            ? waterProvider.points.last.level 
+            : null,  // Get the latest water level
+        waterError: waterProvider.error,
       );
     }
     return const SizedBox(height: 110, child: Center(child: Text('No weather data available.')));
@@ -150,36 +155,73 @@ class _SectionTitle extends StatelessWidget {
 class _DataIconListView extends StatelessWidget {
   final CurrentWeather weather;
   final SettingsViewModel settings;
-  const _DataIconListView({required this.weather, required this.settings});
+  final double? waterLevel; 
+  final String? waterError;
+  
+  const _DataIconListView({
+    required this.weather, 
+    required this.settings, 
+    this.waterLevel, 
+    this.waterError,
+  });
 
   @override
   Widget build(BuildContext context) {
+    // Create a local variable to work around field promotion limitations
+    final level = waterLevel;
+    
     return SizedBox(
       height: 110,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.only(left: 16),
         children: [
-          DataItem(icon: Icons.waves, label: 'River Level', value: '${weather.riverLevel} m', color: Colors.blue),
           DataItem(
-              icon: Icons.thermostat,
-              label: 'Temperature',
-              value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
-              color: Colors.orange),
+            icon: Icons.waves, 
+            label: 'River Level', 
+            value: level != null 
+                ? '${level.toStringAsFixed(2)} m'  // Now using local variable
+                : waterError != null 
+                    ? 'Error' 
+                    : 'Loading...',
+            color: _getWaterLevelColor(level),
+          ),
           DataItem(
-              icon: Icons.water_drop,
-              label: 'Precipitation',
-              value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
-              color: Colors.purple),
-          DataItem(icon: Icons.opacity, label: 'Humidity', value: '${weather.humidity}%', color: Colors.teal),
+            icon: Icons.thermostat,
+            label: 'Temperature',
+            value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
+            color: Colors.orange,
+          ),
           DataItem(
-              icon: Icons.air,
-              label: 'Wind',
-              value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
-              color: Colors.lightBlue),
+            icon: Icons.water_drop,
+            label: 'Precipitation',
+            value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
+            color: Colors.purple,
+          ),
+          DataItem(
+            icon: Icons.opacity, 
+            label: 'Humidity', 
+            value: '${weather.humidity}%', 
+            color: Colors.teal,
+          ),
+          DataItem(
+            icon: Icons.air,
+            label: 'Wind',
+            value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
+            color: Colors.lightBlue,
+          ),
         ],
       ),
     );
+  }
+
+  // Helper method to determine color based on water level
+  Color _getWaterLevelColor(double? level) {
+    if (level == null) return Colors.blue;
+    if (level < 12.0) return Colors.green;
+    if (level < 15.0) return Colors.orange;
+    if (level < 18.0) return Colors.red;
+    return Colors.red[900]!;
   }
 }
 
