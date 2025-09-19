@@ -448,7 +448,7 @@ class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
                 value: precipitationDisplay,
               ),
               _ForecastMetric(
-                icon: Icons.speed,
+                icon: Icons.compress,
                 label: 'Pressure',
                 value: pressureDisplay,
               ),

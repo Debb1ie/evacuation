@@ -182,28 +182,58 @@ class _DataIconListView extends StatelessWidget {
             color: _getWaterLevelColor(level),
           ),
           DataItem(
-            icon: Icons.thermostat,
+            icon: Icons.thermostat_outlined,
             label: 'Temperature',
             value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
             color: Colors.orange,
           ),
           DataItem(
-            icon: Icons.water_drop,
-            label: 'Precipitation',
-            value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
-            color: Colors.purple,
+            icon: Icons.water_drop_outlined,
+            label: 'Humidity',
+            value: '${weather.humidity}%',
+            color: Colors.teal,
           ),
           DataItem(
-            icon: Icons.opacity, 
-            label: 'Humidity', 
-            value: '${weather.humidity}%', 
-            color: Colors.teal,
+            icon: Icons.water_outlined,
+            label: 'Dew Point',
+            value: UnitConverter.temperatureDisplay(weather.dewPoint, settings.temperatureUnit),
+            color: Colors.indigo,
           ),
           DataItem(
             icon: Icons.air,
             label: 'Wind',
             value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
             color: Colors.lightBlue,
+          ),
+          DataItem(
+            icon: Icons.navigation_outlined,
+            label: 'Wind Dir.',
+            value: _getWindDirectionDisplay(weather.windDirection),
+            color: Colors.blueGrey,
+          ),
+          DataItem(
+            icon: Icons.air_sharp,
+            label: 'Wind Gusts',
+            value: UnitConverter.windSpeedDisplay(weather.windGusts, settings.windSpeedUnit),
+            color: Colors.cyan,
+          ),
+          DataItem(
+            icon: Icons.cloud_outlined,
+            label: 'Cloud Cover',
+            value: '${weather.cloudCover.round()}%',
+            color: Colors.grey,
+          ),
+          DataItem(
+            icon: Icons.umbrella_outlined,
+            label: 'Precip.',
+            value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
+            color: Colors.purple,
+          ),
+          DataItem(
+            icon: Icons.compress,
+            label: 'Pressure',
+            value: '${weather.pressure.round()} hPa',
+            color: Colors.green,
           ),
         ],
       ),
@@ -218,7 +248,17 @@ class _DataIconListView extends StatelessWidget {
     if (level < 18.0) return Colors.red;
     return Colors.red[900]!;
   }
-}
+
+  // Helper method to convert wind direction degrees to compass direction
+  String _getWindDirectionDisplay(double degrees) {
+      const directions = [
+        'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+        'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'
+      ];
+      final index = ((degrees + 11.25) / 22.5).floor() % 16;
+      return '${directions[index]} (${degrees.round()}°)';
+    }
+  }
 
 
 // 1. The Green Header
