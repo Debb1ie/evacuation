@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart'; 
+import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/welcome_page.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/pages/home_page.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/login_page.dart';
@@ -9,6 +9,7 @@ import 'package:marikina_flood_forecast/features/auth/presentation/pages/splash_
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/signup_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/measurement_units_page.dart';
 import 'package:marikina_flood_forecast/features/dashboard/presentation/pages/flood_forecast_page.dart';
+import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
 
 final authService = AuthService();
 
@@ -70,6 +71,10 @@ final router = GoRouter(
     GoRoute(
       path: '/flood-forecast',
       builder: (context, state) => const RiverForecastPage(),
+    ),
+    GoRoute(
+      path: '/notification-settings',
+      builder: (context, state) => const NotificationSettingsPage(),
     )
   ],
 );

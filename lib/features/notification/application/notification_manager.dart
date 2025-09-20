@@ -1,0 +1,240 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../domain/notification_model.dart';
+import '../domain/station_model.dart';
+import 'notification_service.dart';
+
+/// Service for managing notification scheduling and delivery
+class NotificationManager {
+  static const String _channelId = 'hydrocast_notifications';
+  static const String _channelName = 'HydroCast Notifications';
+  static const String _channelDescription = 'Water level and flood notifications';
+
+  final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
+      FlutterLocalNotificationsPlugin();
+
+  Timer? _hourlyTimer;
+  bool _isInitialized = false;
+
+  /// Initialize the notification manager
+  Future<void> initialize() async {
+    if (_isInitialized) return;
+
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    const DarwinInitializationSettings initializationSettingsIOS =
+        DarwinInitializationSettings(
+      requestSoundPermission: true,
+      requestBadgePermission: true,
+      requestAlertPermission: true,
+    );
+
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
+          android: initializationSettingsAndroid,
+          iOS: initializationSettingsIOS,
+        );
+
+    await _flutterLocalNotificationsPlugin.initialize(
+      initializationSettings,
+      onDidReceiveNotificationResponse: _onNotificationTapped,
+    );
+
+    // Create notification channel for Android
+    await _createNotificationChannel();
+
+    _isInitialized = true;
+  }
+
+  /// Create notification channel for Android
+  Future<void> _createNotificationChannel() async {
+    const AndroidNotificationChannel channel = AndroidNotificationChannel(
+      _channelId,
+      _channelName,
+      description: _channelDescription,
+      importance: Importance.high,
+      enableVibration: true,
+      playSound: true,
+    );
+
+    await _flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+  }
+
+  /// Start hourly notifications for the selected station
+  Future<void> startHourlyNotifications(String stationId) async {
+    await stopHourlyNotifications(); // Stop any existing timer
+
+    _hourlyTimer = Timer.periodic(const Duration(hours: 1), (timer) async {
+      await _sendHourlyUpdateNotification(stationId);
+    });
+  }
+
+  /// Stop hourly notifications
+  void stopHourlyNotifications() {
+    _hourlyTimer?.cancel();
+    _hourlyTimer = null;
+  }
+
+  /// Send hourly water level update notification
+  Future<void> _sendHourlyUpdateNotification(String stationId) async {
+    final station = StationList.getStationById(stationId);
+    if (station == null) return;
+
+    // Get current water level (this would normally come from your API)
+    final waterLevel = await _getCurrentWaterLevel(stationId);
+
+    final notification = NotificationModel(
+      id: 'hourly_${DateTime.now().millisecondsSinceEpoch}',
+      title: '🌊 HydroCast Water Level Update',
+      message: _buildHourlyNotificationMessage(station, waterLevel),
+      type: NotificationType.hourlyUpdate,
+      priority: NotificationPriority.normal,
+      timestamp: DateTime.now(),
+      stationId: stationId,
+      waterLevel: waterLevel,
+    );
+
+    await _showNotification(notification);
+  }
+
+  /// Build the message for hourly notification
+  String _buildHourlyNotificationMessage(StationModel station, double? waterLevel) {
+    final timeString = _formatTime(DateTime.now());
+    final levelString = waterLevel != null ? '${waterLevel.toStringAsFixed(1)}m' : 'N/A';
+    final status = station.getStatus(waterLevel);
+
+    return '📍 Station: ${station.name}\n'
+           '⏰ Time: $timeString\n'
+           '📏 Current Level: $levelString\n'
+           '📊 Status: ${status.displayName}';
+  }
+
+  /// Send warning notification
+  Future<void> sendWarningNotification(String stationId, double waterLevel) async {
+    final station = StationList.getStationById(stationId);
+    if (station == null) return;
+
+    final notification = NotificationModel(
+      id: 'warning_${DateTime.now().millisecondsSinceEpoch}',
+      title: '⚠️ HydroCast Flood Warning',
+      message: _buildWarningNotificationMessage(station, waterLevel),
+      type: NotificationType.warningAlert,
+      priority: NotificationPriority.high,
+      timestamp: DateTime.now(),
+      stationId: stationId,
+      waterLevel: waterLevel,
+    );
+
+    await _showNotification(notification);
+  }
+
+  /// Build the message for warning notification
+  String _buildWarningNotificationMessage(StationModel station, double waterLevel) {
+    return '📍 Station: ${station.name}\n'
+           '🚨 WARNING LEVEL DETECTED\n'
+           '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
+           '⚡ Status: Above Warning Threshold\n\n'
+           '🚨 Immediate Action Required\n'
+           '📞 Contact: Emergency Services';
+  }
+
+  /// Send critical notification
+  Future<void> sendCriticalNotification(String stationId, double waterLevel) async {
+    final station = StationList.getStationById(stationId);
+    if (station == null) return;
+
+    final notification = NotificationModel(
+      id: 'critical_${DateTime.now().millisecondsSinceEpoch}',
+      title: '🚨 HydroCast Critical Alert',
+      message: _buildCriticalNotificationMessage(station, waterLevel),
+      type: NotificationType.criticalAlert,
+      priority: NotificationPriority.critical,
+      timestamp: DateTime.now(),
+      stationId: stationId,
+      waterLevel: waterLevel,
+    );
+
+    await _showNotification(notification);
+  }
+
+  /// Build the message for critical notification
+  String _buildCriticalNotificationMessage(StationModel station, double waterLevel) {
+    return '📍 Station: ${station.name}\n'
+           '💀 CRITICAL FLOOD LEVEL\n'
+           '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
+           '☠️ Status: Critical - Evacuate Now\n\n'
+           '🚨 EVACUATION ORDER\n'
+           '🚪 Leave immediately';
+  }
+
+  /// Show notification using the plugin
+  Future<void> _showNotification(NotificationModel notification) async {
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDescription,
+          importance: Importance.max,
+          priority: Priority.high,
+          showWhen: true,
+          enableVibration: true,
+          playSound: true,
+          styleInformation: BigTextStyleInformation(''),
+        );
+
+    const DarwinNotificationDetails iOSPlatformChannelSpecifics =
+        DarwinNotificationDetails(
+          presentSound: true,
+          presentBadge: true,
+          presentAlert: true,
+        );
+
+    const NotificationDetails platformChannelSpecifics = NotificationDetails(
+      android: androidPlatformChannelSpecifics,
+      iOS: iOSPlatformChannelSpecifics,
+    );
+
+    await _flutterLocalNotificationsPlugin.show(
+      notification.hashCode,
+      notification.title,
+      notification.message,
+      platformChannelSpecifics,
+      payload: notification.id,
+    );
+  }
+
+  /// Handle notification tap
+  void _onNotificationTapped(NotificationResponse response) {
+    // Handle notification tap - could navigate to specific station or page
+    debugPrint('Notification tapped: ${response.payload}');
+  }
+
+  /// Get current water level (mock implementation - replace with actual API call)
+  Future<double?> _getCurrentWaterLevel(String stationId) async {
+    // This is a mock implementation
+    // In real app, this would call your water level API
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    // Simulate different water levels for different stations
+    final random = DateTime.now().millisecondsSinceEpoch % 100;
+    return 10.0 + (random / 10.0); // Returns 10.0 to 19.9
+  }
+
+  /// Format time for display
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// Check if notifications are enabled
+  bool get isInitialized => _isInitialized;
+
+  /// Dispose of resources
+  void dispose() {
+    stopHourlyNotifications();
+  }
+}

@@ -6,6 +6,8 @@ import 'package:marikina_flood_forecast/features/profile/presentation/pages/meas
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/update_personal_info_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/widgets/settings_toggle_tile.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
+import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -37,6 +39,10 @@ class ProfilePage extends StatelessWidget {
                   value: model.pushNotifications,
                   onChanged: model.setPushNotifications,
                 ),
+                const SizedBox(height: 8),
+                _buildAccountButton(context, 'Advanced Notification Settings', () {
+                  context.go('/notification-settings');
+                }),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Theme Color'),
                 const SizedBox(height: 16),

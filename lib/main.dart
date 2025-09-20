@@ -9,6 +9,9 @@ import 'package:marikina_flood_forecast/features/home/data/datasources/weather_r
 import 'package:marikina_flood_forecast/features/home/data/repositories/weather_repository_impl.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
+import 'package:marikina_flood_forecast/features/notification/application/notification_service.dart';
+import 'package:marikina_flood_forecast/features/notification/application/notification_manager.dart';
+import 'package:marikina_flood_forecast/features/notification/application/notification_scheduler_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/water_api_client.dart';
@@ -29,12 +32,23 @@ void main() async {
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
-  
+
+  // Initialize notification services
+  await notificationScheduler.initialize();
+
   final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
     remoteDataSource: WeatherRemoteDataSourceImpl(client: httpClient),
   );
   final waterApiClient = WaterApiClient();
+
+  // Initialize notification services
+  final notificationService = NotificationService();
+  final notificationManager = NotificationManager();
+  final notificationScheduler = NotificationSchedulerService(
+    notificationService: notificationService,
+    notificationManager: notificationManager,
+  );
 
   runApp(
     MultiProvider(
@@ -58,6 +72,9 @@ void main() async {
           update: (_, station, water) =>
               water!..updateStation(station.selectedStation.name),
         ),
+        // Notification services
+        ChangeNotifierProvider.value(value: notificationService),
+        ChangeNotifierProvider.value(value: notificationScheduler),
       ],
       child: const MyApp(),
     ),
