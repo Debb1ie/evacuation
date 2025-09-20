@@ -328,13 +328,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     }
   }
 
-  void _showSaveConfirmation(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Notification settings saved successfully!'),
-        backgroundColor: Colors.green,
-      ),
-    );
+  void _showSaveConfirmation(BuildContext context) async {
+    final ns = context.read<NotificationService>();
+    await ns.saveSettings(ns.settings);
+    if (!mounted) return;
+    Navigator.of(context).maybePop();
   }
 
   void _showTestNotification(BuildContext context) async {
@@ -342,26 +340,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final settings = notificationService.settings;
     final selectedStation = notificationService.getSelectedStation();
 
-    // Create a test notification with current settings
-    final testMessage = StringBuffer();
-    testMessage.writeln('🧪 NOTIFICATION SETTINGS TEST');
-    testMessage.writeln('');
-    testMessage.writeln('📍 Selected Station: ${selectedStation?.name ?? 'None'}');
-    testMessage.writeln('');
-    testMessage.writeln('🌊 Water Level Updates: ${settings.hourlyUpdatesEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('🚨 Critical Alerts: ${settings.criticalAlertsEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('⚠️ Warning Alerts: ${settings.warningAlertsEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('');
-    testMessage.writeln('📱 Push Notifications: ${settings.pushNotificationsEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('📧 Email Notifications: ${settings.emailNotificationsEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('💬 SMS Notifications: ${settings.smsNotificationsEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('');
-    testMessage.writeln('🔊 Sound: ${settings.soundEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('📳 Vibration: ${settings.vibrationEnabled ? 'ON' : 'OFF'}');
-    testMessage.writeln('');
-    testMessage.writeln('⏰ Quiet Hours: ${settings.quietHoursStart != null && settings.quietHoursEnd != null ? 'Enabled' : 'Disabled'}');
-    testMessage.writeln('');
-    testMessage.writeln('✅ Settings loaded successfully!');
+    if (selectedStation == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a station first.')),
+      );
+      return;
+    }
 
     // Ensure system notification permission is granted
     final permissionStatus = await Permission.notification.request();
@@ -372,23 +357,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       return;
     }
 
-    // Send a system notification if permissions are available
+    // Send real-time water level notification for the selected station
     try {
       final notificationManager = NotificationManager();
       await notificationManager.initialize();
-
-      final testNotification = NotificationModel(
-       id: 'test_settings',
-       title: '🧪 Notification Settings Test',
-       message: 'Settings loaded successfully! Check the snackbar for details.',
-       type: NotificationType.systemStatus,
-       priority: NotificationPriority.normal,
-       timestamp: DateTime.now(),
-       stationId: 'test',
-     );
-
-      await notificationManager.showNotification(
-        testNotification,
+      await notificationManager.sendHourlyUpdateNotification(
+        selectedStation.id,
         androidSoundUri: settings.selectedSoundUri,
       );
     } catch (e) {

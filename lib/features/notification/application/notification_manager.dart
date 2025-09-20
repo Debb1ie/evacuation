@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
+import 'package:marikina_flood_forecast/services/water_api_client.dart';
 
 /// Service for managing notification scheduling and delivery
 class NotificationManager {
@@ -15,6 +16,15 @@ class NotificationManager {
 
   Timer? _hourlyTimer;
   bool _isInitialized = false;
+
+  // Map notification station IDs to PAGASA obscd codes
+  static const Map<String, String> _stationIdToObscd = {
+    'nangka': '11103202',
+    'san_mateo': '11103201',
+    'montalban': '11102202',
+    'tumana_bridge': '11103203',
+    'sto_nino': '11104201',
+  };
 
   /// Initialize the notification manager
   Future<void> initialize() async {
@@ -80,7 +90,7 @@ class NotificationManager {
   }
 
   /// Send hourly water level update notification
-  Future<void> sendHourlyUpdateNotification(String stationId) async {
+  Future<void> sendHourlyUpdateNotification(String stationId, {String? androidSoundUri}) async {
     final station = StationList.getStationById(stationId);
     if (station == null) return;
 
@@ -98,7 +108,7 @@ class NotificationManager {
       waterLevel: waterLevel,
     );
 
-    await showNotification(notification);
+    await showNotification(notification, androidSoundUri: androidSoundUri);
   }
 
   /// Build the message for hourly notification
@@ -251,15 +261,26 @@ class NotificationManager {
     debugPrint('Notification tapped: ${response.payload}');
   }
 
-  /// Get current water level (mock implementation - replace with actual API call)
+  /// Get current water level from PAGASA API
   Future<double?> _getCurrentWaterLevel(String stationId) async {
-    // This is a mock implementation
-    // In real app, this would call your water level API
-    await Future.delayed(const Duration(milliseconds: 500));
+    final obscd = _stationIdToObscd[stationId];
+    if (obscd == null) return null;
 
-    // Simulate different water levels for different stations
-    final random = DateTime.now().millisecondsSinceEpoch % 100;
-    return 10.0 + (random / 10.0); // Returns 10.0 to 19.9
+    try {
+      final client = WaterApiClient();
+      final list = await client.fetchRecent(obscd, 1);
+      client.close();
+
+      if (list.isEmpty) return null;
+      final raw = list.last['wl']?.toString() ?? '';
+      final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-+]'), '');
+      double? level = double.tryParse(cleaned);
+      if (level == null || level.isNaN || level.isInfinite) return null;
+      if (level < 0) level = 0;
+      return level;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Format time for display
