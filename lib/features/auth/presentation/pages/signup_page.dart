@@ -71,6 +71,13 @@ class _SignUpPageState extends State<SignUpPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const SizedBox(height: 30),
+                Image.asset(
+                  'assets/images/HydroCast.png',
+                  height: 200,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 50),
                 TextFormField(
                   controller: _emailController,
                   decoration: const InputDecoration(labelText: 'Email'),

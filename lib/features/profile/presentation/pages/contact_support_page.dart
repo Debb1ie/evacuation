@@ -4,6 +4,7 @@ import 'package:marikina_flood_forecast/features/profile/domain/user_model.dart'
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ContactSupportPage extends StatefulWidget {
   final UserModel user;
@@ -20,12 +21,46 @@ class _ContactSupportPageState extends State<ContactSupportPage> {
   final _descriptionController = TextEditingController();
 
   String? _descriptionError;
+  String? _profileImageUrl;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.user.name ?? '');
     _emailController = TextEditingController(text: widget.user.email);
+    _loadProfileImage();
+  }
+
+  Future<void> _loadProfileImage() async {
+    try {
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (currentUser != null && currentUser.appMetadata['provider'] == 'google') {
+        // Get profile image from user metadata or identities
+        final profileImage = currentUser.userMetadata?['avatar_url'] ??
+                           currentUser.userMetadata?['picture'] ??
+                           _getGoogleProfileImageFromIdentities(currentUser);
+        setState(() {
+          _profileImageUrl = profileImage;
+        });
+      }
+    } catch (e) {
+      print('Error loading profile image: $e');
+    }
+  }
+
+  String? _getGoogleProfileImageFromIdentities(User user) {
+    try {
+      if (user.identities != null && user.identities!.isNotEmpty) {
+        final googleIdentity = user.identities!.firstWhere(
+          (identity) => identity.provider == 'google',
+          orElse: () => user.identities!.first,
+        );
+        return googleIdentity.identityData?['avatar_url'] as String?;
+      }
+    } catch (e) {
+      print('Error getting Google profile image from identities: $e');
+    }
+    return null;
   }
 
   @override
@@ -154,11 +189,14 @@ Description: $desc
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 20),
-            const Center(
+            Center(
               child: CircleAvatar(
                 radius: 50,
-                backgroundColor: Color(0xFFD4F4D6),
-                child: Icon(Icons.person, size: 60, color: Color(0xFF63C564)),
+                backgroundColor: const Color(0xFFD4F4D6),
+                backgroundImage: _profileImageUrl != null ? NetworkImage(_profileImageUrl!) : null,
+                child: _profileImageUrl == null
+                  ? const Icon(Icons.person, size: 60, color: Color(0xFF63C564))
+                  : null,
               ),
             ),
             const SizedBox(height: 40),
