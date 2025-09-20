@@ -31,7 +31,7 @@ class NotificationManager {
     if (_isInitialized) return;
 
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@drawable/ic_notification_hydrocast');
+        AndroidInitializationSettings('@drawable/hydrocast_logo');
 
     const DarwinInitializationSettings initializationSettingsIOS =
         DarwinInitializationSettings(
