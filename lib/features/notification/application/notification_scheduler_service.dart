@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'notification_manager.dart';
 import 'notification_service.dart';
 import '../domain/notification_model.dart';
+import '../domain/station_model.dart';
 
 /// Service for scheduling and coordinating notifications
 class NotificationSchedulerService extends ChangeNotifier {
   final NotificationService _notificationService;
   final NotificationManager _notificationManager;
 
-  StreamSubscription? _settingsSubscription;
   Timer? _thresholdCheckTimer;
   bool _isActive = false;
 
@@ -24,7 +24,7 @@ class NotificationSchedulerService extends ChangeNotifier {
     await _notificationManager.initialize();
 
     // Listen to settings changes
-    _settingsSubscription = _notificationService.addListener(_onSettingsChanged);
+    _notificationService.addListener(_onSettingsChanged);
 
     // Load initial settings
     await _notificationService.loadSettings();
@@ -39,7 +39,7 @@ class NotificationSchedulerService extends ChangeNotifier {
     await _notificationManager.initialize();
 
     // Start hourly notifications if enabled
-    await _startHourlyNotifications();
+    _startHourlyNotifications();
 
     // Start threshold monitoring
     _startThresholdMonitoring();
@@ -141,7 +141,7 @@ class NotificationSchedulerService extends ChangeNotifier {
     if (selectedStation == null) return;
 
     // Send a test hourly notification
-    await _notificationManager._sendHourlyUpdateNotification(selectedStation.id);
+    await _notificationManager.sendHourlyUpdateNotification(selectedStation.id);
   }
 
   /// Get current status of the scheduler
@@ -166,8 +166,9 @@ class NotificationSchedulerService extends ChangeNotifier {
   }
 
   /// Clean up resources
+  @override
   void dispose() {
-    _settingsSubscription?.cancel();
+    _notificationService.removeListener(_onSettingsChanged);
     _thresholdCheckTimer?.cancel();
     _notificationManager.dispose();
     super.dispose();

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
-import 'notification_service.dart';
 
 /// Service for managing notification scheduling and delivery
 class NotificationManager {
@@ -67,10 +66,10 @@ class NotificationManager {
 
   /// Start hourly notifications for the selected station
   Future<void> startHourlyNotifications(String stationId) async {
-    await stopHourlyNotifications(); // Stop any existing timer
+    stopHourlyNotifications(); // Stop any existing timer
 
     _hourlyTimer = Timer.periodic(const Duration(hours: 1), (timer) async {
-      await _sendHourlyUpdateNotification(stationId);
+      await sendHourlyUpdateNotification(stationId);
     });
   }
 
@@ -81,7 +80,7 @@ class NotificationManager {
   }
 
   /// Send hourly water level update notification
-  Future<void> _sendHourlyUpdateNotification(String stationId) async {
+  Future<void> sendHourlyUpdateNotification(String stationId) async {
     final station = StationList.getStationById(stationId);
     if (station == null) return;
 
@@ -99,7 +98,7 @@ class NotificationManager {
       waterLevel: waterLevel,
     );
 
-    await _showNotification(notification);
+    await showNotification(notification);
   }
 
   /// Build the message for hourly notification
@@ -130,7 +129,7 @@ class NotificationManager {
       waterLevel: waterLevel,
     );
 
-    await _showNotification(notification);
+    await showNotification(notification);
   }
 
   /// Build the message for warning notification
@@ -159,7 +158,7 @@ class NotificationManager {
       waterLevel: waterLevel,
     );
 
-    await _showNotification(notification);
+    await showNotification(notification);
   }
 
   /// Build the message for critical notification
@@ -173,7 +172,7 @@ class NotificationManager {
   }
 
   /// Show notification using the plugin
-  Future<void> _showNotification(NotificationModel notification) async {
+  Future<void> showNotification(NotificationModel notification) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
           _channelId,

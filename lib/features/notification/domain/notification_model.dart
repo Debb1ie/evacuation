@@ -155,17 +155,19 @@ class NotificationSettings extends Equatable {
   /// Check if notifications are allowed at the current time
   bool isNotificationAllowed(DateTime now) {
     if (quietHoursStart != null && quietHoursEnd != null) {
-      final currentTime = TimeOfDay.fromDateTime(now);
-      final startTime = TimeOfDay.fromDateTime(quietHoursStart!);
-      final endTime = TimeOfDay.fromDateTime(quietHoursEnd!);
+      int minutesSinceMidnight(DateTime dt) => dt.hour * 60 + dt.minute;
+
+      final nowM = minutesSinceMidnight(now);
+      final startM = minutesSinceMidnight(quietHoursStart!);
+      final endM = minutesSinceMidnight(quietHoursEnd!);
 
       // Handle case where quiet hours span midnight
-      if (startTime.hour > endTime.hour) {
-        if (currentTime.hour >= startTime.hour || currentTime.hour < endTime.hour) {
+      if (startM <= endM) {
+        if (nowM >= startM && nowM < endM) {
           return false;
         }
       } else {
-        if (currentTime.hour >= startTime.hour && currentTime.hour < endTime.hour) {
+        if (nowM >= startM || nowM < endM) {
           return false;
         }
       }

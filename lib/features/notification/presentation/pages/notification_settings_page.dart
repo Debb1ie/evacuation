@@ -77,8 +77,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                       subtitle: 'Alerts when water levels reach critical thresholds',
                       value: settings.criticalAlertsEnabled,
                       onChanged: (value) => _updateSetting(
-                        context,
-                        criticalAlertsEnabled: value,
+                          context,
+                          criticalAlertsEnabled: value,
                       ),
                     ),
                     _buildSwitchTile(
@@ -174,7 +174,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () => _showTestNotification(context),
-                    icon: const Icon(Icons.test_tube),
+                    icon: const Icon(Icons.bug_report),
                     label: const Text('Test Notification'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
@@ -343,17 +343,17 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       final notificationManager = NotificationManager();
       await notificationManager.initialize();
 
-      const testNotification = NotificationModel(
-        id: 'test_settings',
-        title: '🧪 Notification Settings Test',
-        message: 'Settings loaded successfully! Check the snackbar for details.',
-        type: NotificationType.systemStatus,
-        priority: NotificationPriority.normal,
-        timestamp: DateTime.now(),
-        stationId: 'test',
-      );
+      final testNotification = NotificationModel(
+       id: 'test_settings',
+       title: '🧪 Notification Settings Test',
+       message: 'Settings loaded successfully! Check the snackbar for details.',
+       type: NotificationType.systemStatus,
+       priority: NotificationPriority.normal,
+       timestamp: DateTime.now(),
+       stationId: 'test',
+     );
 
-      await notificationManager._showNotification(testNotification);
+      await notificationManager.showNotification(testNotification);
     } catch (e) {
       debugPrint('Could not send system notification: $e');
     }
