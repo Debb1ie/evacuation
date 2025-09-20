@@ -34,7 +34,7 @@ void main() async {
   );
 
   // Initialize notification services
-  await notificationScheduler.initialize();
+
 
   final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
@@ -49,6 +49,7 @@ void main() async {
     notificationService: notificationService,
     notificationManager: notificationManager,
   );
+  await notificationScheduler.initialize();
 
   runApp(
     MultiProvider(
