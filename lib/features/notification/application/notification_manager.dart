@@ -31,7 +31,7 @@ class NotificationManager {
     if (_isInitialized) return;
 
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/hydrocast_foreground');
 
     const DarwinInitializationSettings initializationSettingsIOS =
         DarwinInitializationSettings(
