@@ -4,6 +4,7 @@ import 'package:marikina_flood_forecast/features/home/presentation/pages/main_ho
 import '../../../dashboard/presentation/pages/monitoring_dashboard_page.dart';
 import '../../../evacuation/presentation/pages/evacuation_page.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../dashboard/presentation/pages/flood_forecast_page.dart';
 
 
 class HomePage extends StatefulWidget {
@@ -21,6 +22,7 @@ class _HomePageState extends State<HomePage> {
     const MonitoringDashboardPage(),   // 2nd Tab: The page with the forecast cards
     const EvacuationPage(),            // 3rd Tab
     const ProfilePage(),               // 4th Tab
+    const RiverForecastPage(),         // 5th Tab: River Forecast (accessed via FAB)
   ];
   
   void _onItemTapped(int index) {
@@ -42,10 +44,15 @@ class _HomePageState extends State<HomePage> {
       body: _pages[_pageIndex],
       
       floatingActionButton: FloatingActionButton(
-        onPressed: () { /* TODO: Implement search functionality */ },
-        backgroundColor: Theme.of(context).primaryColor,
+        onPressed: () {
+          // Switch to River Forecast tab (index 4)
+          setState(() {
+            _pageIndex = 4;
+          });
+        },
+        backgroundColor: _pageIndex == 4 ? activeIconColor : Theme.of(context).primaryColor,
         elevation: 2.0,
-        child: const Icon(Icons.search, color: Colors.white),
+        child: const Icon(Icons.trending_up, color: Colors.white), // Line graph icon for forecast
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       
