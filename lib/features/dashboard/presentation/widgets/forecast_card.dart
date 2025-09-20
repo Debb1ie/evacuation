@@ -5,7 +5,6 @@ import '../../../../core/conversions.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../profile/application/settings_view_model.dart';
 import '../../application/forecast_provider.dart';
-import '../pages/flood_forecast_page.dart';
 import 'weather_code_utils.dart';
 
 /// Displays a multi-day weather forecast fetched from [ForecastProvider].
@@ -53,29 +52,6 @@ class ForecastCard extends StatelessWidget {
             provider: forecastProvider,
             settings: settings,
             textTheme: textTheme,
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => const RiverForecastPage(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.timeline, size: 18),
-              label: const Text('See River Forecast'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
           ),
         ],
       ),
