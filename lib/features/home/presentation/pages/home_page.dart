@@ -50,9 +50,9 @@ class _HomePageState extends State<HomePage> {
             _pageIndex = 4;
           });
         },
-        backgroundColor: _pageIndex == 4 ? activeIconColor : Theme.of(context).primaryColor,
+        backgroundColor: Theme.of(context).primaryColor,
         elevation: 2.0,
-        child: const Icon(Icons.trending_up, color: Colors.white), // Line graph icon for forecast
+        child: Icon(Icons.trending_up, color: _pageIndex == 4 ? Colors.white : (isDarkMode ? Colors.green.shade200 : Colors.white54)), // Line graph icon for forecast
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       

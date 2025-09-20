@@ -30,6 +30,10 @@ class AppTheme {
     primaryColor: primaryGreen,
     cardColor: darkCard,
     textTheme: GoogleFonts.poppinsTextTheme(ThemeData.dark().textTheme),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: primaryGreen,
+      foregroundColor: Colors.white,
+    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: primaryGreen,
