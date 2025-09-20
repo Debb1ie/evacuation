@@ -199,9 +199,8 @@ class NotificationManager {
           importance: Importance.high,
           enableVibration: true,
           playSound: true,
-          sound: UriAndroidNotificationSound(
-            UriAndroidNotificationUri.parse(androidSoundUri),
-          ),
+          // Use the string-based constructor to avoid UriAndroidNotificationUri symbol
+          sound: UriAndroidNotificationSound(androidSoundUri),
           audioAttributesUsage: AudioAttributesUsage.notification,
         );
         await androidPlugin.createNotificationChannel(channel);
