@@ -20,6 +20,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final logoHeight = (MediaQuery.of(context).size.height * 0.32).clamp(120.0, 300.0) as double;
 
     return Scaffold(
       body: SafeArea(
@@ -29,13 +30,16 @@ class _WelcomePageState extends State<WelcomePage> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(flex: 2),
-              CircleAvatar(
-                radius: 80,
-                backgroundColor: isDarkMode ? Colors.grey[800] : Colors.grey[200],
-                child: const Icon(Icons.water, size: 80, color: Colors.blue),
+              SizedBox(height: 20),
+              SizedBox(
+                height: logoHeight,
+                child: Image.asset(
+                  'assets/images/HydroCast.png',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
-              const SizedBox(height: 48),
+              const SizedBox(height: 24),
               Text(
                 'Welcome!',
                 textAlign: TextAlign.center,
