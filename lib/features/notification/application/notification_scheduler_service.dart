@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'notification_manager.dart';
 import 'notification_service.dart';
-import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
 
 /// Service for scheduling and coordinating notifications
