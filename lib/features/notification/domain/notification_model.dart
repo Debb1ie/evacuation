@@ -105,6 +105,8 @@ class NotificationSettings extends Equatable {
   final DateTime? quietHoursEnd;
   final bool soundEnabled;
   final bool vibrationEnabled;
+  final String? selectedSoundUri;
+  final String? selectedSoundTitle;
 
   const NotificationSettings({
     this.hourlyUpdatesEnabled = true,
@@ -119,6 +121,8 @@ class NotificationSettings extends Equatable {
     this.quietHoursEnd,
     this.soundEnabled = true,
     this.vibrationEnabled = true,
+    this.selectedSoundUri,
+    this.selectedSoundTitle,
   });
 
   /// Create a copy of settings with updated fields
@@ -135,6 +139,8 @@ class NotificationSettings extends Equatable {
     DateTime? quietHoursEnd,
     bool? soundEnabled,
     bool? vibrationEnabled,
+    String? selectedSoundUri,
+    String? selectedSoundTitle,
   }) {
     return NotificationSettings(
       hourlyUpdatesEnabled: hourlyUpdatesEnabled ?? this.hourlyUpdatesEnabled,
@@ -149,6 +155,8 @@ class NotificationSettings extends Equatable {
       quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+      selectedSoundUri: selectedSoundUri ?? this.selectedSoundUri,
+      selectedSoundTitle: selectedSoundTitle ?? this.selectedSoundTitle,
     );
   }
 
@@ -189,5 +197,7 @@ class NotificationSettings extends Equatable {
         quietHoursEnd,
         soundEnabled,
         vibrationEnabled,
+        selectedSoundUri,
+        selectedSoundTitle,
       ];
 }

@@ -10,6 +10,8 @@ class NotificationService extends ChangeNotifier {
 
   NotificationSettings _settings = const NotificationSettings();
   String? _selectedStationId;
+  static const _kSelectedSoundUriKey = 'selected_sound_uri';
+  static const _kSelectedSoundTitleKey = 'selected_sound_title';
 
   NotificationSettings get settings => _settings;
   String? get selectedStationId => _selectedStationId;
@@ -29,6 +31,8 @@ class NotificationService extends ChangeNotifier {
       selectedStationId: prefs.getString(_selectedStationKey),
       soundEnabled: prefs.getBool('sound_enabled') ?? true,
       vibrationEnabled: prefs.getBool('vibration_enabled') ?? true,
+      selectedSoundUri: prefs.getString(_kSelectedSoundUriKey),
+      selectedSoundTitle: prefs.getString(_kSelectedSoundTitleKey),
     );
 
     _selectedStationId = prefs.getString(_selectedStationKey);
@@ -48,6 +52,16 @@ class NotificationService extends ChangeNotifier {
     await prefs.setBool('sms_notifications', newSettings.smsNotificationsEnabled);
     await prefs.setBool('sound_enabled', newSettings.soundEnabled);
     await prefs.setBool('vibration_enabled', newSettings.vibrationEnabled);
+    if (newSettings.selectedSoundUri != null) {
+      await prefs.setString(_kSelectedSoundUriKey, newSettings.selectedSoundUri!);
+    } else {
+      await prefs.remove(_kSelectedSoundUriKey);
+    }
+    if (newSettings.selectedSoundTitle != null) {
+      await prefs.setString(_kSelectedSoundTitleKey, newSettings.selectedSoundTitle!);
+    } else {
+      await prefs.remove(_kSelectedSoundTitleKey);
+    }
 
     if (newSettings.selectedStationId != null) {
       await prefs.setString(_selectedStationKey, newSettings.selectedStationId!);
@@ -70,6 +84,8 @@ class NotificationService extends ChangeNotifier {
     String? selectedStationId,
     bool? soundEnabled,
     bool? vibrationEnabled,
+    String? selectedSoundUri,
+    String? selectedSoundTitle,
   }) async {
     final newSettings = _settings.copyWith(
       hourlyUpdatesEnabled: hourlyUpdatesEnabled,
@@ -82,6 +98,8 @@ class NotificationService extends ChangeNotifier {
       selectedStationId: selectedStationId,
       soundEnabled: soundEnabled,
       vibrationEnabled: vibrationEnabled,
+      selectedSoundUri: selectedSoundUri,
+      selectedSoundTitle: selectedSoundTitle,
     );
 
     await saveSettings(newSettings);

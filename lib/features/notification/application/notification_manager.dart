@@ -172,18 +172,57 @@ class NotificationManager {
   }
 
   /// Show notification using the plugin
-  Future<void> showNotification(NotificationModel notification) async {
-    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+  Future<void> showNotification(
+    NotificationModel notification, {
+    String? androidSoundUri,
+  }) async {
+    // Determine channel to use (default or per-sound)
+    String channelIdToUse = _channelId;
+    String channelNameToUse = _channelName;
+
+    if (androidSoundUri != null && androidSoundUri.isNotEmpty) {
+      // Create a deterministic channel id for the selected sound
+      channelIdToUse = '${_channelId}_custom_${androidSoundUri.hashCode}';
+      channelNameToUse = '$_channelName (Custom)';
+
+      // Create/update channel with custom sound on Android
+      final androidPlugin = _flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+
+      if (androidPlugin != null) {
+        // Use a per-sound channel so Android honors the selected tone
+        final channel = AndroidNotificationChannel(
+          channelIdToUse,
+          channelNameToUse,
+          description: _channelDescription,
+          importance: Importance.high,
+          enableVibration: true,
+          playSound: true,
+          sound: UriAndroidNotificationSound(
+            UriAndroidNotificationUri.parse(androidSoundUri),
+          ),
+          audioAttributesUsage: AudioAttributesUsage.notification,
+        );
+        await androidPlugin.createNotificationChannel(channel);
+      }
+    } else {
+      // Ensure the default channel exists
+      await _createNotificationChannel();
+    }
+
+    final AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-          _channelId,
-          _channelName,
+          channelIdToUse,
+          channelNameToUse,
           channelDescription: _channelDescription,
           importance: Importance.max,
           priority: Priority.high,
           showWhen: true,
           enableVibration: true,
           playSound: true,
-          styleInformation: BigTextStyleInformation(''),
+          // For custom channels Android uses the sound attached to the channel.
+          styleInformation: const BigTextStyleInformation(''),
         );
 
     const DarwinNotificationDetails iOSPlatformChannelSpecifics =
@@ -193,7 +232,7 @@ class NotificationManager {
           presentAlert: true,
         );
 
-    const NotificationDetails platformChannelSpecifics = NotificationDetails(
+    final NotificationDetails platformChannelSpecifics = NotificationDetails(
       android: androidPlatformChannelSpecifics,
       iOS: iOSPlatformChannelSpecifics,
     );

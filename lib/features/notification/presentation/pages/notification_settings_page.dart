@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
@@ -16,6 +17,8 @@ class NotificationSettingsPage extends StatefulWidget {
 }
 
 class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
+  static const MethodChannel _ringtoneChannel =
+      MethodChannel('com.example.marikina_flood_forecast/ringtone_picker');
   @override
   void initState() {
     super.initState();
@@ -138,13 +141,15 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   context,
                   title: '⏰ Notification Schedule',
                   children: [
-                    _buildSwitchTile(
-                      title: 'Sound',
-                      subtitle: 'Play notification sounds',
-                      value: settings.soundEnabled,
-                      onChanged: (value) => _updateSetting(
-                        context,
-                        soundEnabled: value,
+                    ListTile(
+                      leading: const Icon(Icons.music_note),
+                      title: const Text('Notification Sound'),
+                      subtitle: Text(settings.selectedSoundTitle ?? 'Default'),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () => _pickSound(context),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(color: Theme.of(context).dividerColor),
                       ),
                     ),
                     _buildSwitchTile(
@@ -295,6 +300,34 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     );
   }
 
+  Future<void> _pickSound(BuildContext context) async {
+    try {
+      final notificationService = context.read<NotificationService>();
+      final existingUri = notificationService.settings.selectedSoundUri;
+
+      final Map<dynamic, dynamic>? result = await _ringtoneChannel.invokeMethod(
+        'pickSound',
+        {'existingUri': existingUri},
+      );
+
+      if (result != null) {
+        final uri = result['uri'] as String?;
+        final title = result['title'] as String?;
+        await notificationService.updateSetting(
+          selectedSoundUri: uri,
+          selectedSoundTitle: title,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Selected sound: ${title ?? 'Default'}')),
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      debugPrint('Error picking sound: $e');
+    }
+  }
+
   void _showSaveConfirmation(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -354,7 +387,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
        stationId: 'test',
      );
 
-      await notificationManager.showNotification(testNotification);
+      await notificationManager.showNotification(
+        testNotification,
+        androidSoundUri: settings.selectedSoundUri,
+      );
     } catch (e) {
       debugPrint('Could not send system notification: $e');
     }
