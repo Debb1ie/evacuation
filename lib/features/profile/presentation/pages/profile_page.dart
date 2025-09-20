@@ -41,7 +41,7 @@ class ProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _buildAccountButton(context, 'Advanced Notification Settings', () {
-                  context.go('/notification-settings');
+                  context.push('/notification-settings');
                 }),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Theme Color'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:go_router/go_router.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
 import '../../domain/notification_model.dart';
@@ -332,7 +333,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final ns = context.read<NotificationService>();
     await ns.saveSettings(ns.settings);
     if (!mounted) return;
-    Navigator.of(context).maybePop();
+    context.pop();
   }
 
   void _showTestNotification(BuildContext context) async {
