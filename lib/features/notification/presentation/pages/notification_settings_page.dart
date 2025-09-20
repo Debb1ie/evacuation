@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
 import '../../domain/notification_model.dart';
@@ -329,16 +330,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     testMessage.writeln('');
     testMessage.writeln('✅ Settings loaded successfully!');
 
-    // Show the test notification
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(testMessage.toString()),
-        backgroundColor: Colors.blue,
-        duration: const Duration(seconds: 8),
-      ),
-    );
+    // Ensure system notification permission is granted
+    final permissionStatus = await Permission.notification.request();
+    if (!permissionStatus.isGranted) {
+      if (permissionStatus.isPermanentlyDenied) {
+        await openAppSettings();
+      }
+      return;
+    }
 
-    // Also try to send a system notification if permissions are available
+    // Send a system notification if permissions are available
     try {
       final notificationManager = NotificationManager();
       await notificationManager.initialize();
