@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/scheduler.dart';
 import '../models/critical_facility.dart';
 import '../services/noah_facility_service.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
@@ -26,12 +27,18 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
   @override
   void initState() {
     super.initState();
-    // Initialize with widget values if provided
-    if (widget.facilities != null || widget.selectedArea != null || widget.isLoading) {
+    // Defer provider updates to avoid notifyListeners during route build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final evacuationProvider = context.read<EvacuationStateProvider>();
-      evacuationProvider.updateFacilitiesAndStation(widget.facilities, widget.selectedArea);
+      if (widget.selectedArea != null) {
+        evacuationProvider.setSelectedStation(widget.selectedArea);
+      }
+      if (widget.facilities != null) {
+        evacuationProvider.setFacilities(widget.facilities);
+      }
       evacuationProvider.setLoading(widget.isLoading);
-    }
+    });
   }
 
   Future<void> _loadEvacuationCentersForArea(String area) async {
@@ -461,8 +468,11 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
                                         }).toList(),
                                         onChanged: (String? newValue) {
                                           if (newValue != null) {
-                                            evacuationProvider.setSelectedStation(newValue);
-                                            _loadEvacuationCentersForArea(newValue);
+                                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                                              final evac = context.read<EvacuationStateProvider>();
+                                              evac.setSelectedStation(newValue);
+                                              _loadEvacuationCentersForArea(newValue);
+                                            });
                                           }
                                         },
                                       );

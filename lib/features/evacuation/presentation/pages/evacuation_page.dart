@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mapbox;
 import 'package:provider/provider.dart';
+import 'package:flutter/scheduler.dart';
 import '../models/critical_facility.dart';
 import '../services/mapbox_service.dart';
 import '../services/noah_facility_service.dart';
@@ -23,23 +24,35 @@ class EvacuationStateProvider extends ChangeNotifier {
 
   void setSelectedStation(String? station) {
     _selectedStation = station;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setFacilities(List<Facility>? facilities) {
     _facilities = facilities;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setLoading(bool loading) {
     _isLoading = loading;
-    notifyListeners();
+    _safeNotify();
   }
 
   void updateFacilitiesAndStation(List<Facility>? facilities, String? station) {
     _facilities = facilities;
     _selectedStation = station;
-    notifyListeners();
+    _safeNotify();
+  }
+
+  void _safeNotify() {
+    // Prevents "notify during build" exceptions by deferring notifications
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle ||
+        SchedulerBinding.instance.schedulerPhase == SchedulerPhase.postFrameCallbacks) {
+      notifyListeners();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        notifyListeners();
+      });
+    }
   }
 }
 
@@ -253,7 +266,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
       // Initialize map with evacuation centers after loading
       if (_mapController != null && limitedFacilities.isNotEmpty) {
-        await _initializeMapMarkers();
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await _initializeMapMarkers();
+        });
       }
 
     } catch (e) {
@@ -301,7 +316,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
       // Initialize map markers after loading
       if (_mapController != null && facilitiesWithStation.isNotEmpty) {
-        await _initializeMapMarkers();
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          await _initializeMapMarkers();
+        });
       }
 
       evacuationProvider.setLoading(false);
@@ -672,6 +689,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.none,
         child: Stack(
           children: [
             if (_mapboxReady)
@@ -692,6 +710,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     _mapController = controller;
 
                     try {
+                      // Ensure style is applied before creating annotation managers
+                      await controller.style.setStyleURI('mapbox://styles/mapbox/streets-v12');
+
                       // Create annotation managers
                       _annotationManager = await controller.annotations.createCircleAnnotationManager();
                       _polylineManager = await controller.annotations.createPolylineAnnotationManager();
