@@ -74,7 +74,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.PointAnnotationManager? _pointAnnotationManager;
   bool _annotationsReady = false;
   bool _styleLoaded = false;
-  bool _mapClickListenerAdded = false;
 
   // Text label management
   final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
@@ -587,14 +586,12 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _annotationsReady = true;
 
                       // Register CircleAnnotation click listener to show label of tapped facility
-                      _annotationManager?.addOnCircleAnnotationClickListener((mapbox.CircleAnnotation ann) async {
-                        try {
-                          final facility = _circleIdToFacility[ann.id];
-                          if (facility != null) {
-                            await _onFacilityMarkerTapped(facility);
-                          }
-                        } catch (e) {
-                          print('Error in circle click handler: $e');
+                      _annotationManager?.addOnCircleAnnotationClickListener((mapbox.CircleAnnotation ann) {
+                        final facility = _circleIdToFacility[ann.id];
+                        if (facility != null) {
+                          // Fire-and-forget to satisfy sync listener signature
+                          // ignore: discarded_futures
+                          _onFacilityMarkerTapped(facility);
                         }
                       });
     
