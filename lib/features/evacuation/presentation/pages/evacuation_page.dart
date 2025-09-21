@@ -244,7 +244,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     setState(() {
       _isLoading = true;
       _facilities = null;
-      _showDropdown = false;
     });
 
     final stationProvider = context.read<StationProvider>();
@@ -438,6 +437,25 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     return degrees * (math.pi / 180);
   }
 
+  /// Get marker color based on facility type
+  Color _getMarkerColorForFacilityType(String type) {
+    switch (type.toLowerCase()) {
+      case 'hospital':
+      case 'clinic':
+      case 'health':
+        return Colors.red; // Red for medical facilities
+      case 'school':
+        return Colors.blue; // Blue for schools
+      case 'police':
+        return Colors.purple; // Purple for police stations
+      case 'fire':
+        return Colors.orange; // Orange for fire stations
+      case 'pharmacy':
+        return Colors.green; // Green for pharmacies
+      default:
+        return Colors.grey; // Grey for other facilities
+    }
+  }
 
   Future<void> _showDirectionsInMap(Facility facility) async {
     _userPosition ??= await _getUserLocation();
