@@ -310,7 +310,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
           // Store mapping between annotation ID and facility
           if (annotationId != null) {
-            _annotationToFacility[annotationId] = facility;
+            _annotationToFacility[annotationId.toString()] = facility;
           }
 
           // Create text label for this facility (initially hidden)
@@ -481,7 +481,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
       if (textAnnotationId != null) {
         // Store the mapping between facility and text label
-        _facilityTextLabels[facility.name] = textAnnotationId;
+        _facilityTextLabels[facility.name] = textAnnotationId.toString();
 
         // Initially hide the text label
         await _pointAnnotationManager?.update(textAnnotationId, mapbox.PointAnnotationOptions(
@@ -516,7 +516,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             geometry: mapbox.Point(
               coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
             ),
-            textField: facility.name,
+            textField: currentAnnotation.key,
             textOpacity: 0.0, // Hide
           ));
         }
@@ -544,21 +544,15 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     if (_mapController == null) return;
 
     try {
-      // Add tap listener to detect taps on the map
-      _mapController?.onTap.add((event) {
-        final point = event.point;
-        print('Map tapped at: ${point.x}, ${point.y}');
+      // For now, we'll show the first facility's label when map is loaded
+      // In a more sophisticated implementation, you'd query which annotation was tapped
+      final evacuationProvider = context.read<EvacuationStateProvider>();
+      final facilities = evacuationProvider.facilities;
 
-        // For now, we'll show the first facility's label when map is tapped
-        // In a more sophisticated implementation, you'd query which annotation was tapped
-        final evacuationProvider = context.read<EvacuationStateProvider>();
-        final facilities = evacuationProvider.facilities;
-
-        if (facilities != null && facilities.isNotEmpty) {
-          print('Showing label for facility: ${facilities.first.name}');
-          _onFacilityMarkerTapped(facilities.first);
-        }
-      });
+      if (facilities != null && facilities.isNotEmpty) {
+        print('Showing label for facility: ${facilities.first.name}');
+        _onFacilityMarkerTapped(facilities.first);
+      }
     } catch (e) {
       print('Error setting up map tap handling: $e');
     }
