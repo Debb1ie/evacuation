@@ -79,6 +79,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   // Text label management
   final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
   mapbox.PointAnnotation? _currentlyVisibleLabel;
+  final Map<String, Facility> _circleIdToFacility = {}; // Map circle annotation id -> facility
 
   late AnimationController _animationController;
   late Animation<double> _mapHeightAnimation;
@@ -266,6 +267,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       // Clear text labels
       _facilityTextLabels.clear();
       _currentlyVisibleLabel = null;
+      _circleIdToFacility.clear();
 
       // Add selected station marker if available
       final evacuationProvider = context.read<EvacuationStateProvider>();
@@ -305,6 +307,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
           // Create the marker
           final annotation = await _annotationManager?.create(facilityAnnotation);
+          if (annotation != null) {
+            _circleIdToFacility[annotation.id] = facility;
+          }
 
           // Create text label for this facility (initially hidden)
           await _createTextLabelForFacility(facility);
@@ -581,41 +586,17 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                      // Register a map click handler to detect the nearest facility marker by pixel distance
-                      if (!_mapClickListenerAdded) {
-                        _mapController?.addOnMapClickListener((mapbox.ScreenCoordinate screen) async {
-                          try {
-                            final evac = context.read<EvacuationStateProvider>();
-                            final facilities = evac.facilities;
-                            if (facilities == null || facilities.isEmpty) return;
-
-                            double best = double.infinity;
-                            Facility? bestFacility;
-
-                            // Find the nearest facility to the tapped pixel
-                            for (final f in facilities) {
-                              final px = await _mapController!.pixelForCoordinate(
-                                mapbox.Point(coordinates: mapbox.Position(f.lon, f.lat)),
-                              );
-                              final dx = px.x - screen.x;
-                              final dy = px.y - screen.y;
-                              final dist = math.sqrt(dx * dx + dy * dy);
-                              if (dist < best) {
-                                best = dist;
-                                bestFacility = f;
-                              }
-                            }
-
-                            // If within 32px, consider it a tap on the marker
-                            if (bestFacility != null && best < 32.0) {
-                              await _onFacilityMarkerTapped(bestFacility);
-                            }
-                          } catch (e) {
-                            print('Error in map click handler: $e');
+                      // Register CircleAnnotation click listener to show label of tapped facility
+                      _annotationManager?.addOnCircleAnnotationClickListener((mapbox.CircleAnnotation ann) async {
+                        try {
+                          final facility = _circleIdToFacility[ann.id];
+                          if (facility != null) {
+                            await _onFacilityMarkerTapped(facility);
                           }
-                        });
-                        _mapClickListenerAdded = true;
-                      }
+                        } catch (e) {
+                          print('Error in circle click handler: $e');
+                        }
+                      });
     
                       // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
                       try {
