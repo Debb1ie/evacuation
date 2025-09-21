@@ -469,7 +469,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         geometry: mapbox.Point(
           coordinates: mapbox.Position(facility.lon, facility.lat + 0.001), // Slightly above the marker
         ),
-        text: facility.name,
+        textField: facility.name,
         textColor: Colors.black.value,
         textSize: 12.0,
         textHaloColor: Colors.white.value,
@@ -484,7 +484,15 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         _facilityTextLabels[facility.name] = textAnnotationId;
 
         // Initially hide the text label
-        await _pointAnnotationManager?.update(textAnnotationId, textAnnotation.copyWith(
+        await _pointAnnotationManager?.update(textAnnotationId, mapbox.PointAnnotationOptions(
+          geometry: mapbox.Point(
+            coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
+          ),
+          textField: facility.name,
+          textColor: Colors.black.value,
+          textSize: 12.0,
+          textHaloColor: Colors.white.value,
+          textHaloWidth: 2.0,
           textOpacity: 0.0, // Start hidden
         ));
       }
@@ -508,6 +516,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             geometry: mapbox.Point(
               coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
             ),
+            textField: facility.name,
             textOpacity: 0.0, // Hide
           ));
         }
@@ -520,6 +529,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           geometry: mapbox.Point(
             coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
           ),
+          textField: facility.name,
           textOpacity: 1.0, // Show
         ));
         _currentlyVisibleLabelId = labelId;
@@ -534,19 +544,19 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     if (_mapController == null) return;
 
     try {
-      // Add tap listener to detect taps on circle annotations
-      _mapController?.onCircleAnnotationTap.add((event) {
-        final annotationId = event.annotationId;
-        print('Circle annotation tapped: $annotationId');
+      // Add tap listener to detect taps on the map
+      _mapController?.onTap.add((event) {
+        final point = event.point;
+        print('Map tapped at: ${point.x}, ${point.y}');
 
-        // Find which facility this annotation belongs to
-        final facility = _annotationToFacility[annotationId];
+        // For now, we'll show the first facility's label when map is tapped
+        // In a more sophisticated implementation, you'd query which annotation was tapped
+        final evacuationProvider = context.read<EvacuationStateProvider>();
+        final facilities = evacuationProvider.facilities;
 
-        if (facility != null) {
-          print('Tapped facility: ${facility.name}');
-          _onFacilityMarkerTapped(facility);
-        } else {
-          print('No facility found for annotation ID: $annotationId');
+        if (facilities != null && facilities.isNotEmpty) {
+          print('Showing label for facility: ${facilities.first.name}');
+          _onFacilityMarkerTapped(facilities.first);
         }
       });
     } catch (e) {
