@@ -6,6 +6,7 @@ import '../models/critical_facility.dart';
 import '../services/noah_facility_service.dart';
 import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
+import 'dart:async';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
 import 'facilities_list_page.dart';
@@ -74,6 +75,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.PointAnnotationManager? _pointAnnotationManager;
   bool _annotationsReady = false;
   bool _styleLoaded = false;
+  StreamSubscription<mapbox.CircleAnnotation>? _circleTapSub;
 
   // Text label management
   final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
@@ -126,6 +128,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     _annotationManager?.deleteAll();
     _polylineManager?.deleteAll();
     _pointAnnotationManager?.deleteAll();
+    _circleTapSub?.cancel();
     super.dispose();
   }
 
@@ -281,9 +284,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           geometry: mapbox.Point(
               coordinates: mapbox.Position(selectedStation.longitude, selectedStation.latitude)
           ),
-          circleColor: Colors.green.value,
+          circleColor: Colors.green.toARGB32(),
           circleRadius: 12.0,
-          circleStrokeColor: Colors.white.value,
+          circleStrokeColor: Colors.white.toARGB32(),
           circleStrokeWidth: 3.0,
         );
         await _annotationManager?.create(stationAnnotation);
@@ -298,9 +301,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             geometry: mapbox.Point(
                 coordinates: mapbox.Position(facility.lon, facility.lat)
             ),
-            circleColor: markerColor.value,
+            circleColor: markerColor.toARGB32(),
             circleRadius: 10.0,
-            circleStrokeColor: Colors.white.value,
+            circleStrokeColor: Colors.white.toARGB32(),
             circleStrokeWidth: 2.0,
           );
 
@@ -467,9 +470,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           coordinates: mapbox.Position(facility.lon, facility.lat + 0.0003), // Slightly above the marker (closer)
         ),
         textField: facility.name,
-        textColor: Colors.black.value,
+        textColor: Colors.black.toARGB32(),
         textSize: 12.0,
-        textHaloColor: Colors.white.value,
+        textHaloColor: Colors.white.toARGB32(),
         textHaloWidth: 2.0,
         textOpacity: 0.0, // Start hidden
         symbolSortKey: 1.0, // Ensure text appears above markers
@@ -538,7 +541,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.15),
+            color: Colors.black.withValues(alpha: 0.15),
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -585,11 +588,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                      // Register CircleAnnotation click listener to show label of tapped facility
-                      _annotationManager?.addOnCircleAnnotationClickListener((mapbox.CircleAnnotation ann) {
+                      // Register CircleAnnotation tap handling using tapEvents stream
+                      _circleTapSub?.cancel();
+                      _circleTapSub = _annotationManager?.tapEvents.listen((mapbox.CircleAnnotation ann) {
                         final facility = _circleIdToFacility[ann.id];
                         if (facility != null) {
-                          // Fire-and-forget to satisfy sync listener signature
                           // ignore: discarded_futures
                           _onFacilityMarkerTapped(facility);
                         }
@@ -611,9 +614,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       try {
                         final testAnnotation = mapbox.CircleAnnotationOptions(
                           geometry: mapbox.Point(coordinates: mapbox.Position(121.109245, 14.672857)),
-                          circleColor: Colors.blue.value,
+                          circleColor: Colors.blue.toARGB32(),
                           circleRadius: 14.0,
-                          circleStrokeColor: Colors.white.value,
+                          circleStrokeColor: Colors.white.toARGB32(),
                           circleStrokeWidth: 3.0,
                         );
                         final created = await _annotationManager?.create(testAnnotation);
@@ -652,7 +655,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.7),
+                  color: Colors.black.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -806,10 +809,10 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[850] : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withOpacity(0.3), width: 1),
+        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withValues(alpha: 0.3), width: 1),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black26 : Colors.grey.withOpacity(0.1),
+            color: isDark ? Colors.black26 : Colors.grey.withValues(alpha: 0.1),
             blurRadius: 6,
             offset: Offset(0, 3),
           ),
@@ -854,7 +857,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   Container(
                     padding: EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -893,7 +896,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
+                  color: Colors.red.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -939,7 +942,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           constraints: BoxConstraints(maxWidth: 80),
                           decoration: BoxDecoration(
-                            color: Colors.red.withOpacity(0.1),
+                            color: Colors.red.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -1062,7 +1065,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       Text(
                         'Nearest 5 centers within 2km from selected station',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.9),
+                          color: Colors.white.withValues(alpha: 0.9),
                           fontSize: 14,
                           fontWeight: FontWeight.w400,
                         ),
