@@ -633,7 +633,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   Widget _buildEmbeddedMap() {
 
     return Container(
-      height: _isMapExpanded ? 400.0 : 280.0,
+      height: 280.0,
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
@@ -714,39 +714,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               ),
             ),
 
-            // Expand/collapse button
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: Colors.black.withOpacity(0.7),
-                borderRadius: BorderRadius.circular(20),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        _isMapExpanded = !_isMapExpanded;
-                      });
-                      if (_isMapExpanded) {
-                        _animationController.forward();
-                      } else {
-                        _animationController.reverse();
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Icon(
-                        _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            // Removed expand/collapse button to keep map height fixed and avoid layout overflows
 
             // Location permission warning
             if (_userPosition == null)
@@ -1285,140 +1253,140 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   Widget _buildFacilitiesList() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // Always return a scrollable to prevent RenderFlex overflow in tight layouts
     if (_isLoading) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Loading critical facilities...',
+                  style: TextStyle(
+                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Searching within 2km from ${_selectedArea ?? "selected station"}',
+                  style: TextStyle(
+                    color: isDark ? Colors.grey[500] : Colors.grey[500],
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading critical facilities...',
-              style: TextStyle(
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Searching within 2km from ${_selectedArea ?? "selected station"}',
-              style: TextStyle(
-                color: isDark ? Colors.grey[500] : Colors.grey[500],
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     if (_facilities == null || _facilities!.isEmpty) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.emergency_share,
-                        size: 64,
-                        color: Colors.grey[400],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No critical facilities found',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.grey[400] : Colors.grey[600],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Try selecting a different station',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? Colors.grey[500] : Colors.grey[500],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton.icon(
-                        onPressed: _loadAllAreaEvacuationCenters,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Refresh Search'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.emergency_share,
+                    size: 64,
+                    color: Colors.grey[400],
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No critical facilities found',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try selecting a different station',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.grey[500] : Colors.grey[500],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: _loadAllAreaEvacuationCenters,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Refresh Search'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        },
+          ),
+        ],
       );
     }
 
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.emergency_share,
-                color: Colors.red,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Found ${_facilities!.length} critical facilities',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black87,
+    // Data state: use a single ListView; header is first item
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: _facilities!.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.emergency_share,
+                  color: Colors.red,
+                  size: 20,
                 ),
-              ),
-              Spacer(),
-              if (_selectedArea != null)
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(12),
+                const SizedBox(width: 8),
+                Text(
+                  'Found ${_facilities!.length} critical facilities',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : Colors.black87,
                   ),
-                  child: Text(
-                    _selectedArea!,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                ),
+                const Spacer(),
+                if (_selectedArea != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.red,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _selectedArea!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 16),
-            itemCount: _facilities!.length,
-            itemBuilder: (context, index) {
-              return _buildFacilityCard(_facilities![index]);
-            },
-          ),
-        ),
-      ],
+              ],
+            ),
+          );
+        }
+        return _buildFacilityCard(_facilities![index - 1]);
+      },
     );
   }
 }
