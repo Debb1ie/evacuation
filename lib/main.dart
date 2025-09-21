@@ -15,9 +15,37 @@ import 'package:marikina_flood_forecast/features/notification/application/notifi
 import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:geolocator/geolocator.dart' as geo;
 import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
+
+/// Request location permissions on app startup
+Future<void> _requestLocationPermission() async {
+  try {
+    // Check if location services are enabled
+    bool serviceEnabled = await geo.Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      debugPrint('Location services are disabled');
+      return;
+    }
+
+    // Check current permission status
+    geo.LocationPermission permission = await geo.Geolocator.checkPermission();
+
+    if (permission == geo.LocationPermission.denied) {
+      // Request permission
+      permission = await geo.Geolocator.requestPermission();
+      debugPrint('Location permission requested: $permission');
+    } else if (permission == geo.LocationPermission.deniedForever) {
+      debugPrint('Location permissions are permanently denied');
+    } else {
+      debugPrint('Location permission already granted: $permission');
+    }
+  } catch (e) {
+    debugPrint('Error requesting location permission: $e');
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +61,9 @@ void main() async {
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
+
+  // Request location permissions on startup
+  await _requestLocationPermission();
 
   // Initialize notification services
 
