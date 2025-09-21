@@ -210,48 +210,44 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     final List<Facility> allFacilities = [];
 
     try {
-      // Get user location first
-      _userPosition ??= await _getUserLocation();
+      // Always search from station centers for evacuation facilities (Marikina-specific)
+      // This ensures we always use Philippine coordinates regardless of user location
+      final stationProvider = context.read<StationProvider>();
+      print('🔍 DEBUG: Loading evacuation centers from ${stationProvider.stations.length} stations');
 
-      if (_userPosition != null) {
-        // Search critical facilities from user's location with 2km radius
-        final facilities = await NoahFacilityService.getCriticalFacilities(
-          lat: _userPosition!.latitude,
-          lon: _userPosition!.longitude,
-          radiusMeters: 2000,
-          limit: 25,
-        );
-        allFacilities.addAll(facilities);
-      } else {
-        // If no user location, search from each station center
-        final stationProvider = context.read<StationProvider>();
-        for (Station station in stationProvider.stations) {
-          try {
-            final facilities = await NoahFacilityService.getCriticalFacilities(
-              lat: station.latitude,
-              lon: station.longitude,
-              radiusMeters: 2000,
-              limit: 25,
-            );
+      for (Station station in stationProvider.stations) {
+        try {
+          print('🔍 DEBUG: Searching facilities near ${station.name} Station (${station.latitude}, ${station.longitude})');
 
-            final facilitiesWithStation = facilities.map((facility) =>
-                Facility(
-                  name: '${facility.name} (${station.name})',
-                  lat: facility.lat,
-                  lon: facility.lon,
-                  distance: facility.distance,
-                  type: facility.type,
-                  address: '${facility.address ?? ''} - ${station.name} Station',
-                  capacity: facility.capacity,
-                )
-            ).toList();
+          final facilities = await NoahFacilityService.getCriticalFacilities(
+            lat: station.latitude,
+            lon: station.longitude,
+            radiusMeters: 2000,
+            limit: 25,
+          );
 
-            allFacilities.addAll(facilitiesWithStation);
-          } catch (e) {
-            print('Error loading critical facilities for ${station.name}: $e');
-          }
+          print('🔍 DEBUG: Found ${facilities.length} facilities near ${station.name} Station');
+
+          final facilitiesWithStation = facilities.map((facility) =>
+              Facility(
+                name: '${facility.name} (${station.name})',
+                lat: facility.lat,
+                lon: facility.lon,
+                distance: facility.distance,
+                type: facility.type,
+                address: '${facility.address ?? ''} - ${station.name} Station',
+                capacity: facility.capacity,
+              )
+          ).toList();
+
+          allFacilities.addAll(facilitiesWithStation);
+        } catch (e) {
+          print('Error loading critical facilities for ${station.name}: $e');
         }
       }
+
+      // Also try to get user location for map markers and directions (but not for facility search)
+      _userPosition ??= await _getUserLocation();
 
       // Remove duplicates and sort by distance
       final uniqueFacilities = _removeDuplicates(allFacilities);
