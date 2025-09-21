@@ -4,36 +4,48 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^2.3.4 # For Supabase integration
-  flutter_bloc: ^9.1.1      # For State Management
-  go_router: ^16.2.1        # For navigation and handling auth redirects
-  google_fonts: ^6.1.0      # For custom fonts to match your design
+
+  # Core dependencies
+  supabase_flutter: ^2.8.0
+  flutter_bloc: ^9.1.0
+  go_router: ^14.6.2
+  google_fonts: ^6.2.1
+
   # Essential UI
-  cupertino_icons: ^1.0.6
-  provider: ^6.1.1
-  http: ^1.1.0
-  fl_chart: ^1.1.0
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+  fl_chart: ^0.69.0
   shared_preferences: ^2.5.3
   mailer: ^6.5.0
-  flutter_dotenv: ^6.0.0
+  flutter_dotenv: ^5.1.0
   equatable: ^2.0.5
+  
   # Notification dependencies
   flutter_local_notifications: ^19.4.2
-  permission_handler: ^11.2.0
-  
+
+  # Network and API calls
+  http: ^1.5.0
+  logger: ^2.6.1
+
+  # Location and Mapbox integration
+  mapbox_maps_flutter: ^2.0.0
+  geolocator: ^12.0.0
+  permission_handler: ^12.0.1
+  cached_network_image: ^3.4.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^6.0.0
+  flutter_lints: ^3.0.2
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - .env 
     - assets/icons/
+    - .env

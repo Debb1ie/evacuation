@@ -10,62 +10,74 @@ import 'package:marikina_flood_forecast/features/auth/presentation/pages/signup_
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/measurement_units_page.dart';
 import 'package:marikina_flood_forecast/features/dashboard/presentation/pages/flood_forecast_page.dart';
 import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
+import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
 
+// Initialize AuthService for listening to authentication state changes
 final authService = AuthService();
 
+// Configure GoRouter for navigation
 final router = GoRouter(
-  initialLocation: '/splash', // ALWAYS start at the splash page.
-  refreshListenable: authService,
+  initialLocation: '/splash', // Start at the splash page
+  refreshListenable: authService, // Listen for auth state changes
+  // Redirect logic based on authentication and initialization state
   redirect: (BuildContext context, GoRouterState state) {
-    // 1. Wait for the AuthService to be ready.
-    // If it's not initialized, stay on the splash screen.
+    // Wait for AuthService initialization
     if (!authService.isInitialized) {
       return state.matchedLocation == '/splash' ? null : '/splash';
     }
 
-    // 2. Once initialized, run the original logic.
+    // Check authentication status
     final bool loggedIn = authService.isLoggedIn;
-    final onAuthScreen = state.matchedLocation == '/' || state.matchedLocation == '/login' || state.matchedLocation == '/signup'; 
-    final onSplashScreen = state.matchedLocation == '/splash'; 
+    // Define auth-related routes
+    final bool onAuthScreen = state.matchedLocation == '/' ||
+        state.matchedLocation == '/login' ||
+        state.matchedLocation == '/signup' ||
+        state.matchedLocation == '/splash';
+    final bool onSplashScreen = state.matchedLocation == '/splash';
 
+    // Redirect from splash screen after initialization
     if (onSplashScreen) {
-      // If initialized and on the splash screen, decide where to go.
       return loggedIn ? '/home' : '/';
     }
-    
+
+    // Redirect unauthenticated users from protected routes to welcome page
     if (!loggedIn && !onAuthScreen) {
-      // If not logged in and trying to access a protected page, go to welcome.
       return '/';
     }
 
+    // Redirect authenticated users from auth screens to home
     if (loggedIn && onAuthScreen) {
-      // If logged in and on an auth screen, go to home.
       return '/home';
     }
-    
-    // No redirect needed.
+
+    // No redirect needed
     return null;
   },
+  // Define all available routes
   routes: [
-    // Add the route for our new SplashPage
     GoRoute(
       path: '/splash',
+      name: 'splash',
       builder: (context, state) => const SplashPage(),
     ),
     GoRoute(
       path: '/',
+      name: 'welcome',
       builder: (context, state) => const WelcomePage(),
     ),
     GoRoute(
       path: '/login',
+      name: 'login',
       builder: (context, state) => const LoginPage(),
     ),
     GoRoute(
       path: '/home',
+      name: 'home',
       builder: (context, state) => const HomePage(),
     ),
     GoRoute(
       path: '/signup',
+      name: 'signup',
       builder: (context, state) => const SignUpPage(),
     ),
     GoRoute(
@@ -75,6 +87,22 @@ final router = GoRouter(
     GoRoute(
       path: '/notification-settings',
       builder: (context, state) => const NotificationSettingsPage(),
-    )
+    ),
+    GoRoute(
+      path: '/evacuation',
+      name: 'evacuation',
+      builder: (context, state) => const EvacuationPage(),
+    ),
+    GoRoute(
+      path: '/measurement-units',
+      name: 'measurement-units',
+      builder: (context, state) => const MeasurementUnitsPage(),
+    ),
   ],
+  // Handle invalid routes
+  errorBuilder: (context, state) => Scaffold(
+    body: Center(
+      child: Text('Page not found: ${state.matchedLocation}'),
+    ),
+  ),
 );
