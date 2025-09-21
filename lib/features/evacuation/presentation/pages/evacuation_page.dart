@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mapbox;
-import 'package:permission_handler/permission_handler.dart';
-import 'package:marikina_flood_forecast/core/constants.dart';
 import 'package:provider/provider.dart';
 import '../models/critical_facility.dart';
 import '../services/mapbox_service.dart';
@@ -713,22 +711,23 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () {
-                    setState(() {
-                      _isMapExpanded = !_isMapExpanded;
-                    });
-                    if (_isMapExpanded) {
-                      _animationController.forward();
-                    } else {
-                      _animationController.reverse();
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Icon(
-                      _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
-                      color: Colors.white,
-                      size: 20,
+                      setState(() {
+                        _isMapExpanded = !_isMapExpanded;
+                      });
+                      if (_isMapExpanded) {
+                        _animationController.forward();
+                      } else {
+                        _animationController.reverse();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(
+                        _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ),
