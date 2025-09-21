@@ -335,10 +335,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       }
 
       // Add selected station marker if available
-      if (_selectedArea != null) {
+      final evacuationProvider = context.read<EvacuationStateProvider>();
+      if (evacuationProvider.selectedStation != null) {
         final stationProvider = context.read<StationProvider>();
         final selectedStation = stationProvider.stations.firstWhere(
-          (s) => s.name == _selectedArea,
+          (s) => s.name == evacuationProvider.selectedStation,
           orElse: () => stationProvider.stations.first,
         );
 
@@ -355,8 +356,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       }
 
       // Add critical facility markers with different colors by type
-      if (_facilities != null && _facilities!.isNotEmpty) {
-        for (final facility in _facilities!) {
+      final facilities = evacuationProvider.facilities;
+      if (facilities != null && facilities.isNotEmpty) {
+        for (final facility in facilities) {
           final markerColor = _getMarkerColorForFacilityType(facility.type);
           final facilityAnnotation = mapbox.CircleAnnotationOptions(
             geometry: mapbox.Point(
@@ -379,13 +381,18 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _adjustCameraToShowAllMarkers() async {
-    if (_mapController == null || _facilities == null || _facilities!.isEmpty) return;
+    if (_mapController == null) return;
+
+    final evacuationProvider = context.read<EvacuationStateProvider>();
+    final facilities = evacuationProvider.facilities;
+
+    if (facilities == null || facilities.isEmpty) return;
 
     try {
-      double minLat = _facilities!.first.lat;
-      double maxLat = _facilities!.first.lat;
-      double minLon = _facilities!.first.lon;
-      double maxLon = _facilities!.first.lon;
+      double minLat = facilities.first.lat;
+      double maxLat = facilities.first.lat;
+      double minLon = facilities.first.lon;
+      double maxLon = facilities.first.lon;
 
       // Include user position in bounds calculation
       if (_userPosition != null) {
@@ -396,7 +403,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       }
 
       // Calculate bounds from all facilities
-      for (final facility in _facilities!) {
+      for (final facility in facilities) {
         minLat = math.min(minLat, facility.lat);
         maxLat = math.max(maxLat, facility.lat);
         minLon = math.min(minLon, facility.lon);
@@ -502,9 +509,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     _userPosition ??= await _getUserLocation();
     if (_userPosition == null) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    final evacuationProvider = context.read<EvacuationStateProvider>();
+    evacuationProvider.setLoading(true);
 
     try {
       final routeData = await MapboxService.getDetailedRoute(
@@ -520,8 +526,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
         setState(() {
           _selectedFacility = facility;
-          _isLoading = false;
         });
+
+        evacuationProvider.setLoading(false);
 
         await _updateMapWithRoute();
 
@@ -535,9 +542,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           );
         }
       } else {
-        setState(() {
-          _isLoading = false;
-        });
+        evacuationProvider.setLoading(false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Could not find route to ${facility.name}')),
@@ -545,9 +550,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         }
       }
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      evacuationProvider.setLoading(false);
       print('Error fetching route: $e');
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -693,7 +696,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       print('Annotation managers created successfully');
 
                       // Initialize with existing facilities if available
-                      if (_facilities != null && _facilities!.isNotEmpty) {
+                      final evacuationProvider = context.read<EvacuationStateProvider>();
+                      if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
                         await _initializeMapMarkers();
                       }
                     } catch (e) {
