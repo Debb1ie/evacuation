@@ -75,6 +75,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.CircleAnnotationManager? _annotationManager;
   mapbox.PolylineAnnotationManager? _polylineManager;
   bool _annotationsReady = false;
+  bool _styleLoaded = false;
 
   late AnimationController _animationController;
   late Animation<double> _mapHeightAnimation;
@@ -333,7 +334,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _initializeMapMarkers() async {
-    if (_mapController == null || _annotationManager == null || _polylineManager == null || !_mapboxReady || !_annotationsReady) return;
+    if (_mapController == null || _annotationManager == null || _polylineManager == null || !_mapboxReady || !_annotationsReady || !_styleLoaded) return;
 
     try {
       // Clear existing annotations
@@ -580,7 +581,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _updateMapWithRoute() async {
-    if (_mapController == null || _userPosition == null || _selectedFacility == null || _annotationManager == null || _polylineManager == null) {
+    if (_mapController == null || _userPosition == null || _selectedFacility == null || _annotationManager == null || _polylineManager == null || !_styleLoaded) {
       return;
     }
 
@@ -710,26 +711,31 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     _mapController = controller;
 
                     try {
-                      // Ensure style is applied before creating annotation managers
-                      await controller.style.setStyleURI('mapbox://styles/mapbox/streets-v12');
+                      // Create annotation managers only after the style is fully loaded
+                      controller.style.addStyleLoadedListener(() async {
+                        print('Mapbox style loaded');
+                        try {
+                          _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
+                          _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
 
-                      // Create annotation managers
-                      _annotationManager = await controller.annotations.createCircleAnnotationManager();
-                      _polylineManager = await controller.annotations.createPolylineAnnotationManager();
+                          print('Annotation managers created successfully');
 
-                      print('Annotation managers created successfully');
+                          _styleLoaded = true;
+                          _annotationsReady = true;
 
-                      _annotationsReady = true;
-
-                      // Initialize with existing facilities if available
-                      final evacuationProvider = context.read<EvacuationStateProvider>();
-                      if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) async {
-                          await _initializeMapMarkers();
-                        });
-                      }
+                          // Initialize with existing facilities if available
+                          final evacuationProvider = context.read<EvacuationStateProvider>();
+                          if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) async {
+                              await _initializeMapMarkers();
+                            });
+                          }
+                        } catch (e) {
+                          print('Error after style loaded: $e');
+                        }
+                      });
                     } catch (e) {
-                      print('Error creating annotation managers: $e');
+                      print('Error setting up style loaded listener: $e');
                     }
                   },
                 ),

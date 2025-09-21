@@ -73,6 +73,7 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
       ).toList();
 
       evacuationProvider.updateFacilitiesAndStation(facilitiesWithStation, area);
+      evacuationProvider.setLoading(false);
     } catch (e) {
       evacuationProvider.setLoading(false);
       if (mounted) {
@@ -478,10 +479,6 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
                                       );
                                     },
                                   ),
-                                ),
-                                Icon(
-                                  Icons.keyboard_arrow_down,
-                                  color: Colors.black87,
                                 ),
                               ],
                             ),
