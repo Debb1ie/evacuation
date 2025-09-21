@@ -295,7 +295,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _initializeMapMarkers() async {
-    if (_mapController == null || _facilities == null || _facilities!.isEmpty) return;
+    if (_mapController == null) return;
 
     try {
       // Clear existing annotations
@@ -316,19 +316,41 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         await _annotationManager?.create(userAnnotation);
       }
 
-      // Add critical facility markers with different colors by type
-      for (final facility in _facilities!) {
-        final markerColor = _getMarkerColorForFacilityType(facility.type);
-        final facilityAnnotation = mapbox.CircleAnnotationOptions(
-          geometry: mapbox.Point(
-              coordinates: mapbox.Position(facility.lon, facility.lat)
-          ),
-          circleColor: markerColor.value,
-          circleRadius: 10.0,
-          circleStrokeColor: Colors.white.value,
-          circleStrokeWidth: 2.0,
+      // Add selected station marker if available
+      if (_selectedArea != null) {
+        final stationProvider = context.read<StationProvider>();
+        final selectedStation = stationProvider.stations.firstWhere(
+          (s) => s.name == _selectedArea,
+          orElse: () => stationProvider.stations.first,
         );
-        await _annotationManager?.create(facilityAnnotation);
+
+        final stationAnnotation = mapbox.CircleAnnotationOptions(
+          geometry: mapbox.Point(
+              coordinates: mapbox.Position(selectedStation.longitude, selectedStation.latitude)
+          ),
+          circleColor: Colors.green.value,
+          circleRadius: 12.0,
+          circleStrokeColor: Colors.white.value,
+          circleStrokeWidth: 3.0,
+        );
+        await _annotationManager?.create(stationAnnotation);
+      }
+
+      // Add critical facility markers with different colors by type
+      if (_facilities != null && _facilities!.isNotEmpty) {
+        for (final facility in _facilities!) {
+          final markerColor = _getMarkerColorForFacilityType(facility.type);
+          final facilityAnnotation = mapbox.CircleAnnotationOptions(
+            geometry: mapbox.Point(
+                coordinates: mapbox.Position(facility.lon, facility.lat)
+            ),
+            circleColor: markerColor.value,
+            circleRadius: 10.0,
+            circleStrokeColor: Colors.white.value,
+            circleStrokeWidth: 2.0,
+          );
+          await _annotationManager?.create(facilityAnnotation);
+        }
       }
 
       // Adjust camera to show all markers
@@ -1206,62 +1228,80 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                 ),
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => FacilitiesListPage(
-                            facilities: _facilities,
-                            selectedArea: _selectedArea,
-                            isLoading: _isLoading,
-                          ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.emergency_share,
-                              color: Colors.red,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                _selectedArea != null
-                                    ? 'Facilities near $_selectedArea Station'
-                                    : 'Tap to select station and view facilities',
-                                style: TextStyle(
-                                  color: _selectedArea != null ? Colors.black87 : Colors.grey[600],
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_forward_ios,
-                              color: Colors.grey[400],
-                              size: 16,
+                  child: Column(
+                    children: [
+                      // Station Selection Dropdown
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
                             ),
                           ],
                         ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.emergency_share,
+                                color: Colors.red,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Consumer<StationProvider>(
+                                  builder: (context, stationProvider, child) {
+                                    return DropdownButton<String>(
+                                      value: _selectedArea,
+                                      hint: Text(
+                                        'Select a Station',
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      isExpanded: true,
+                                      underline: Container(),
+                                      icon: Icon(
+                                        Icons.keyboard_arrow_down,
+                                        color: Colors.black87,
+                                      ),
+                                      items: stationProvider.stations.map((Station station) {
+                                        return DropdownMenuItem<String>(
+                                          value: station.name,
+                                          child: Text(
+                                            '${station.name} Station',
+                                            style: TextStyle(
+                                              color: Colors.black87,
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                      onChanged: (String? newValue) {
+                                        if (newValue != null) {
+                                          setState(() {
+                                            _selectedArea = newValue;
+                                          });
+                                          _loadEvacuationCentersForArea(newValue);
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],
