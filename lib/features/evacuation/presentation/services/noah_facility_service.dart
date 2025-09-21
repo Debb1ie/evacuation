@@ -1,104 +1,143 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:logger/logger.dart';
+import 'package:marikina_flood_forecast/core/constants.dart';
 import '../models/critical_facility.dart';
 
+/// Service for fetching critical facilities using Mapbox API (NOAH-style)
 class NoahFacilityService {
-  static const String _baseUrl = "https://api.mapbox.com/v4";
-  static const String _tilesets = "upri-noah.schools_tls,upri-noah.hospitals_tls,upri-noah.fire_station_tls,upri-noah.police_station_tls";
-  static String? _mapboxToken = dotenv.env['MAPBOX_TOKEN'];
+  static const String _baseUrl = 'https://api.mapbox.com';
+  static const String _tileQueryEndpoint = '/v4';
 
-  /// Fetches critical facilities within a specified radius using the NOAH Mapbox Tilequery API.
-  static Future<List<Facility>> fetchFacilities(double lat, double lon, {int radiusMeters = 2000, int limit = 25}) async {
-    if (_mapboxToken == null || _mapboxToken!.isEmpty) {
-      throw Exception("Mapbox token is missing or invalid. Please set MAPBOX_TOKEN in .env.");
-    }
+  static final Logger _logger = Logger();
 
-    final url = "$_baseUrl/$_tilesets/tilequery/$lon,$lat.json?radius=$radiusMeters&limit=$limit&access_token=$_mapboxToken";
+  /// Default tilesets for NOAH critical facilities
+  static const String _defaultTilesets = 'upri-noah.schools_tls,upri-noah.hospitals_tls,upri-noah.fire_station_tls,upri-noah.police_station_tls';
+
+  /// Fetch critical facilities near a given location using Mapbox Tilequery API
+  static Future<List<Facility>> getCriticalFacilities({
+    required double lat,
+    required double lon,
+    double radiusMeters = 2000, // 2km default
+    int limit = 25,
+    String? tilesets,
+  }) async {
+    _logger.i('🏥 Fetching critical facilities near: $lat, $lon (radius: ${radiusMeters/1000}km)');
+
     try {
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Accept': 'application/json'},
+      final tilesetString = tilesets ?? _defaultTilesets;
+      final url = Uri.parse(
+        '$_baseUrl$_tileQueryEndpoint/$tilesetString/tilequery/$lon,$lat.json'
+            '?access_token=${AppConstants.mapboxToken}'
+            '&radius=$radiusMeters'
+            '&limit=$limit',
       );
 
+      _logger.d('🌐 Tilequery API Request: $url');
+      final response = await http.get(url);
+
       if (response.statusCode == 200) {
-        final data = json.decode(response.body) as Map<String, dynamic>;
-        final List<Facility> facilities = _parseFacilities(data, lat, lon);
+        final data = json.decode(response.body);
+        final features = data['features'] as List<dynamic>? ?? [];
+
+        _logger.d('📡 Tilequery API Response: ${features.length} features');
+
+        final facilities = features.map((feature) {
+          final props = feature['properties'] as Map<String, dynamic>? ?? {};
+          final geom = feature['geometry'] as Map<String, dynamic>? ?? {};
+          final coords = geom['coordinates'] as List<dynamic>? ?? [0.0, 0.0];
+
+          final facilityLat = (coords[1] as num).toDouble();
+          final facilityLon = (coords[0] as num).toDouble();
+
+          // Calculate distance from search point
+          final distance = _calculateDistance(lat, lon, facilityLat, facilityLon);
+
+          // Extract facility information
+          final name = props['name'] as String? ?? 'Unnamed Facility';
+          final category = props['amenity'] as String? ?? 'facility';
+
+          return Facility(
+            name: name,
+            lat: facilityLat,
+            lon: facilityLon,
+            distance: distance,
+            type: _mapCategoryToType(category),
+            address: props['address'] as String?,
+            capacity: _getCapacityByCategory(category),
+          );
+        }).where((facility) {
+          // Filter to only include facilities within the specified radius
+          return facility.distance <= (radiusMeters / 1000);
+        }).toList();
+
+        // Sort by distance and limit to 5 nearest
         facilities.sort((a, b) => a.distance.compareTo(b.distance));
-        return facilities.take(limit).toList();
+        final limitedFacilities = facilities.take(5).toList();
+
+        _logger.i('✅ Found ${limitedFacilities.length} critical facilities within ${radiusMeters/1000}km');
+        return limitedFacilities;
+
       } else {
-        throw Exception("Failed to load facilities: ${response.statusCode} - ${response.body}");
+        _logger.w('❌ Tilequery API error: ${response.statusCode} - ${response.body}');
+        return [];
       }
     } catch (e) {
-      throw Exception("Error fetching facilities: $e");
+      _logger.e('❌ Error fetching critical facilities: $e');
+      return [];
     }
   }
 
-  /// Parses the Mapbox Tilequery API response into a list of Facility objects.
-  static List<Facility> _parseFacilities(Map<String, dynamic> data, double userLat, double userLon) {
-    final List<Facility> facilities = [];
-    final features = data['features'] as List<dynamic>? ?? [];
-
-    for (var feature in features) {
-      final props = feature['properties'] as Map<String, dynamic>? ?? {};
-      final geom = feature['geometry'] as Map<String, dynamic>? ?? {};
-      final coords = geom['coordinates'] as List<dynamic>? ?? [0.0, 0.0];
-      final name = props['name'] as String? ?? "(unnamed)";
-      final category = props['amenity'] as String? ?? "facility";
-      final distM = props['tilequery']?['distance'] as num? ?? 0.0;
-      final distanceKm = distM / 1000.0;
-
-      facilities.add(Facility(
-        name: name,
-        lat: (coords[1] as num).toDouble(),
-        lon: (coords[0] as num).toDouble(),
-        distance: distanceKm,
-        type: _mapCategoryToType(category),
-        address: props['address'] as String? ?? name,
-        capacity: _getCapacityByType(_mapCategoryToType(category)),
-      ));
-    }
-
-    return facilities;
-  }
-
-  /// Maps NOAH category to a standardized facility type.
+  /// Map category to facility type
   static String _mapCategoryToType(String category) {
-    switch (category.toLowerCase()) {
-      case 'hospital':
-      case 'medical':
-        return 'hospital';
-      case 'clinic':
-        return 'clinic';
-      case 'school':
-      case 'education':
-        return 'school';
-      case 'fire_station':
-      case 'emergency':
-        return 'fire';
-      case 'police':
-      case 'law_enforcement':
-        return 'police';
-      default:
-        return 'facility';
-    }
+    final lowerCategory = category.toLowerCase();
+    if (lowerCategory.contains('school')) return 'school';
+    if (lowerCategory.contains('hospital')) return 'hospital';
+    if (lowerCategory.contains('clinic')) return 'clinic';
+    if (lowerCategory.contains('health')) return 'health';
+    if (lowerCategory.contains('police')) return 'police';
+    if (lowerCategory.contains('fire')) return 'fire';
+    if (lowerCategory.contains('pharmacy')) return 'pharmacy';
+    return 'facility';
   }
 
-  /// Gets default capacity based on facility type.
-  static int _getCapacityByType(String type) {
-    switch (type.toLowerCase()) {
-      case 'hospital':
-        return 200;
-      case 'clinic':
-      case 'health':
-        return 50;
-      case 'school':
-        return 300;
-      case 'police':
-      case 'fire':
-        return 25;
-      default:
-        return 50;
-    }
+  /// Get capacity based on facility category
+  static int _getCapacityByCategory(String category) {
+    final lowerCategory = category.toLowerCase();
+    if (lowerCategory.contains('school')) return 300;
+    if (lowerCategory.contains('hospital')) return 200;
+    if (lowerCategory.contains('clinic')) return 50;
+    if (lowerCategory.contains('police')) return 25;
+    if (lowerCategory.contains('fire')) return 25;
+    if (lowerCategory.contains('pharmacy')) return 20;
+    return 50; // default
+  }
+
+  /// Calculate distance between two points using Haversine formula
+  static double _calculateDistance(double lat1, double lon1, double lat2, double lon2) {
+    const double earthRadius = 6371; // Earth's radius in kilometers
+
+    final double dLat = _degreesToRadians(lat2 - lat1);
+    final double dLon = _degreesToRadians(lon2 - lon1);
+
+    final double a =
+        (math.sin(dLat / 2) * math.sin(dLat / 2)) +
+            math.cos(_degreesToRadians(lat1)) * math.cos(_degreesToRadians(lat2)) *
+                (math.sin(dLon / 2) * math.sin(dLon / 2));
+
+    final double c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadius * c;
+  }
+
+  static double _degreesToRadians(double degrees) {
+    return degrees * (math.pi / 180);
+  }
+
+  /// Get fallback facilities when API fails (using OpenStreetMap data)
+  static List<Facility> getFallbackFacilities(double lat, double lon) {
+    // This would be populated with known facilities in Marikina
+    // For now, return empty list to force API usage
+    return [];
   }
 }

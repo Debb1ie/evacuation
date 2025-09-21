@@ -3,10 +3,13 @@ import 'package:geolocator/geolocator.dart' as geo;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mapbox;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:marikina_flood_forecast/core/constants.dart';
+import 'package:provider/provider.dart';
 import '../models/critical_facility.dart';
 import '../services/mapbox_service.dart';
-import 'dart:math' as math;
 import '../services/noah_facility_service.dart';
+import '../services/mapbox_initialization_service.dart';
+import 'dart:math' as math;
+import '../../home/application/station_provider.dart';
 
 class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
@@ -58,7 +61,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     ));
 
     // Delay the loading to ensure widget is fully initialized
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Ensure Mapbox is initialized before loading facilities
+      await MapboxInitializationService.ensureInitialized();
       _loadAllAreaEvacuationCenters();
     });
   }
@@ -161,41 +166,41 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       _userPosition ??= await _getUserLocation();
 
       if (_userPosition != null) {
-        // Search evacuation centers from user's location with 2km radius
-        final facilities = await MapboxService.getEvacuationCenters(
-          _userPosition!.latitude,
-          _userPosition!.longitude,
-          AppConstants.defaultSearchRadius,
+        // Search critical facilities from user's location with 2km radius
+        final facilities = await NoahFacilityService.getCriticalFacilities(
+          lat: _userPosition!.latitude,
+          lon: _userPosition!.longitude,
+          radiusMeters: 2000,
+          limit: 25,
         );
         allFacilities.addAll(facilities);
       } else {
-        // If no user location, search from each area center
-        for (String area in _mainAreas) {
-          final coordinates = AppConstants.areaCoordinates[area];
-          if (coordinates != null) {
-            try {
-              final facilities = await MapboxService.getEvacuationCenters(
-                coordinates['lat']!,
-                coordinates['lon']!,
-                AppConstants.defaultSearchRadius,
-              );
+        // If no user location, search from each station center
+        final stationProvider = context.read<StationProvider>();
+        for (Station station in stationProvider.stations) {
+          try {
+            final facilities = await NoahFacilityService.getCriticalFacilities(
+              lat: station.latitude,
+              lon: station.longitude,
+              radiusMeters: 2000,
+              limit: 25,
+            );
 
-              final facilitiesWithArea = facilities.map((facility) =>
-                  Facility(
-                    name: '${facility.name} ($area)',
-                    lat: facility.lat,
-                    lon: facility.lon,
-                    distance: facility.distance,
-                    type: 'evacuation',
-                    address: '${facility.address ?? ''} - $area',
-                    capacity: facility.capacity,
-                  )
-              ).toList();
+            final facilitiesWithStation = facilities.map((facility) =>
+                Facility(
+                  name: '${facility.name} (${station.name})',
+                  lat: facility.lat,
+                  lon: facility.lon,
+                  distance: facility.distance,
+                  type: facility.type,
+                  address: '${facility.address ?? ''} - ${station.name} Station',
+                  capacity: facility.capacity,
+                )
+            ).toList();
 
-              allFacilities.addAll(facilitiesWithArea);
-            } catch (e) {
-              print('Error loading evacuation centers for $area: $e');
-            }
+            allFacilities.addAll(facilitiesWithStation);
+          } catch (e) {
+            print('Error loading critical facilities for ${station.name}: $e');
           }
         }
       }
@@ -238,50 +243,50 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       _showDropdown = false;
     });
 
-    final coordinates = AppConstants.areaCoordinates[area];
-    if (coordinates != null) {
-      try {
-        final facilities = await MapboxService.getEvacuationCenters(
-          coordinates['lat']!,
-          coordinates['lon']!,
-          AppConstants.defaultSearchRadius,
-        );
+    final stationProvider = context.read<StationProvider>();
+    final station = stationProvider.stations.firstWhere(
+      (s) => s.name == area,
+      orElse: () => stationProvider.stations.first,
+    );
 
-        final facilitiesWithArea = facilities.map((facility) =>
-            Facility(
-              name: '${facility.name} ($area)',
-              lat: facility.lat,
-              lon: facility.lon,
-              distance: facility.distance,
-              type: 'evacuation',
-              address: '${facility.address ?? ''} - $area',
-              capacity: facility.capacity,
-            )
-        ).toList();
+    try {
+      final facilities = await NoahFacilityService.getCriticalFacilities(
+        lat: station.latitude,
+        lon: station.longitude,
+        radiusMeters: 2000,
+        limit: 25,
+      );
 
-        setState(() {
-          _facilities = facilitiesWithArea;
-          _isLoading = false;
-        });
+      final facilitiesWithStation = facilities.map((facility) =>
+          Facility(
+            name: '${facility.name} (${station.name})',
+            lat: facility.lat,
+            lon: facility.lon,
+            distance: facility.distance,
+            type: facility.type,
+            address: '${facility.address ?? ''} - ${station.name} Station',
+            capacity: facility.capacity,
+          )
+      ).toList();
 
-        // Initialize map markers after loading
-        if (_mapController != null && _facilities != null && _facilities!.isNotEmpty) {
-          await _initializeMapMarkers();
-        }
-      } catch (e) {
-        setState(() {
-          _isLoading = false;
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error loading evacuation centers: $e')),
-          );
-        }
+      setState(() {
+        _facilities = facilitiesWithStation;
+        _isLoading = false;
+      });
+
+      // Initialize map markers after loading
+      if (_mapController != null && _facilities != null && _facilities!.isNotEmpty) {
+        await _initializeMapMarkers();
       }
-    } else {
+    } catch (e) {
       setState(() {
         _isLoading = false;
       });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading critical facilities: $e')),
+        );
+      }
     }
   }
 
@@ -307,13 +312,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         await _annotationManager?.create(userAnnotation);
       }
 
-      // Add evacuation center markers
+      // Add critical facility markers with different colors by type
       for (final facility in _facilities!) {
+        final markerColor = _getMarkerColorForFacilityType(facility.type);
         final facilityAnnotation = mapbox.CircleAnnotationOptions(
           geometry: mapbox.Point(
               coordinates: mapbox.Position(facility.lon, facility.lat)
           ),
-          circleColor: Colors.red.value,
+          circleColor: markerColor.value,
           circleRadius: 10.0,
           circleStrokeColor: Colors.white.value,
           circleStrokeWidth: 2.0,
@@ -426,6 +432,46 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
   double _degreesToRadians(double degrees) {
     return degrees * (math.pi / 180);
+  }
+
+  /// Get marker color based on facility type
+  Color _getMarkerColorForFacilityType(String type) {
+    switch (type.toLowerCase()) {
+      case 'hospital':
+      case 'clinic':
+      case 'health':
+        return Colors.red; // Red for medical facilities
+      case 'school':
+        return Colors.blue; // Blue for schools
+      case 'police':
+        return Colors.purple; // Purple for police stations
+      case 'fire':
+        return Colors.orange; // Orange for fire stations
+      case 'pharmacy':
+        return Colors.green; // Green for pharmacies
+      default:
+        return Colors.grey; // Grey for other facilities
+    }
+  }
+
+  /// Get icon based on facility type
+  IconData _getIconForFacilityType(String type) {
+    switch (type.toLowerCase()) {
+      case 'hospital':
+      case 'clinic':
+      case 'health':
+        return Icons.local_hospital;
+      case 'school':
+        return Icons.school;
+      case 'police':
+        return Icons.local_police;
+      case 'fire':
+        return Icons.local_fire_department;
+      case 'pharmacy':
+        return Icons.local_pharmacy;
+      default:
+        return Icons.business;
+    }
   }
 
   Future<void> _showDirectionsInMap(Facility facility) async {
@@ -661,8 +707,10 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               child: Material(
                 color: Colors.black.withOpacity(0.7),
                 borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: () {
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () {
                     setState(() {
                       _isMapExpanded = !_isMapExpanded;
                     });
@@ -792,7 +840,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[850] : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: facility.type == 'evacuation' ? Border.all(color: Colors.red.withOpacity(0.3), width: 1) : null,
+        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withOpacity(0.3), width: 1),
         boxShadow: [
           BoxShadow(
             color: isDark ? Colors.black26 : Colors.grey.withOpacity(0.1),
@@ -810,7 +858,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
-                  Icon(Icons.emergency_share, color: Colors.red),
+                  Icon(_getIconForFacilityType(facility.type), color: _getMarkerColorForFacilityType(facility.type)),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -895,8 +943,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  Icons.emergency_share,
-                  color: Colors.red,
+                  _getIconForFacilityType(facility.type),
+                  color: _getMarkerColorForFacilityType(facility.type),
                   size: 24,
                 ),
               ),
@@ -914,33 +962,41 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      softWrap: true,
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
                         SizedBox(width: 4),
-                        Text(
-                          '${facility.distance.toStringAsFixed(2)} km away',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                        Flexible(
+                          child: Text(
+                            '${facility.distance.toStringAsFixed(2)} km away',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isDark ? Colors.grey[400] : Colors.grey[600],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Spacer(),
                         Container(
-                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          constraints: BoxConstraints(maxWidth: 80),
                           decoration: BoxDecoration(
                             color: Colors.red.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            'EVACUATION',
+                            facility.type.toUpperCase(),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: Colors.red,
+                              color: _getMarkerColorForFacilityType(facility.type),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -948,21 +1004,24 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _showDirectionsInMap(facility),
-                        icon: _isLoading ? SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        ) : Icon(Icons.directions, size: 18),
-                        label: Text(_isLoading ? 'Loading...' : 'Get Directions'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: 40),
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showDirectionsInMap(facility),
+                          icon: _isLoading ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ) : Icon(Icons.directions, size: 18),
+                          label: Text(_isLoading ? 'Loading...' : 'Get Directions'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
                     ),
@@ -984,7 +1043,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       backgroundColor: isDark ? Colors.black : Colors.grey[50],
       appBar: AppBar(
         title: const Text(
-          'Evacuation Centers',
+          'Critical Facilities',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -1013,8 +1072,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: Text('Evacuation Centers Info'),
-                  content: Text('Showing the nearest 5 evacuation centers within 2km from the 5 major Marikina stations: Nangka, Tumana, Santo Niño, San Mateo, and Montalban.\n\nEnable location access for better results.'),
+                  title: Text('Critical Facilities Info'),
+                  content: Text('Showing the nearest 5 critical facilities (schools, hospitals, fire stations, police stations) within 2km from the selected Marikina station.\n\nSelect a station from the dropdown to view critical facilities near that location.\n\nEnable location access for better results.'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
@@ -1051,7 +1110,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Emergency Evacuation Centers',
+                        'Emergency Critical Facilities',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 18,
@@ -1060,7 +1119,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Nearest 5 centers within 2km radius',
+                        'Nearest 5 centers within 2km from selected station',
                         style: TextStyle(
                           color: Colors.white.withOpacity(0.9),
                           fontSize: 14,
@@ -1104,9 +1163,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    _selectedArea ?? 'All Evacuation Areas',
+                                    _selectedArea ?? 'Select a Station',
                                     style: TextStyle(
-                                      color: Colors.black87,
+                                      color: _selectedArea == null ? Colors.grey[600] : Colors.black87,
                                       fontWeight: FontWeight.w500,
                                       fontSize: 14,
                                     ),
@@ -1140,51 +1199,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           child: SingleChildScrollView(
                             child: Column(
                               children: [
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedArea = null;
-                                    });
-                                    _loadAllAreaEvacuationCenters();
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      border: Border(bottom: BorderSide(
-                                          color: Colors.grey[300]!,
-                                          width: 0.5
-                                      )),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.all_inclusive,
-                                          color: Colors.blue,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            'All Areas',
-                                            style: TextStyle(
-                                              color: Colors.black87,
-                                              fontSize: 14,
-                                              fontWeight: _selectedArea == null ? FontWeight.w600 : FontWeight.normal,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                ..._mainAreas.map((area) {
-                                  final isLast = area == _mainAreas.last;
+                                ...context.watch<StationProvider>().stations.map((station) {
+                                  final isLast = station == context.watch<StationProvider>().stations.last;
                                   return InkWell(
                                     onTap: () {
                                       setState(() {
-                                        _selectedArea = area;
+                                        _selectedArea = station.name;
                                       });
-                                      _loadEvacuationCentersForArea(area);
+                                      _loadEvacuationCentersForArea(station.name);
                                     },
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1204,11 +1226,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Text(
-                                              '$area Station',
+                                              '${station.name} Station',
                                               style: TextStyle(
                                                 color: Colors.black87,
                                                 fontSize: 14,
-                                                fontWeight: _selectedArea == area ? FontWeight.w600 : FontWeight.normal,
+                                                fontWeight: _selectedArea == station.name ? FontWeight.w600 : FontWeight.normal,
                                               ),
                                             ),
                                           ),
@@ -1258,7 +1280,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             ),
             const SizedBox(height: 16),
             Text(
-              'Loading evacuation centers...',
+              'Loading critical facilities...',
               style: TextStyle(
                 color: isDark ? Colors.grey[400] : Colors.grey[600],
                 fontSize: 16,
@@ -1266,7 +1288,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             ),
             const SizedBox(height: 8),
             Text(
-              'Searching within 2km radius',
+              'Searching within 2km from ${_selectedArea ?? "selected station"}',
               style: TextStyle(
                 color: isDark ? Colors.grey[500] : Colors.grey[500],
                 fontSize: 14,
@@ -1289,7 +1311,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             ),
             const SizedBox(height: 16),
             Text(
-              'No evacuation centers found',
+              'No critical facilities found',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
@@ -1298,7 +1320,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             ),
             const SizedBox(height: 8),
             Text(
-              'Try expanding the search area',
+              'Try selecting a different station',
               style: TextStyle(
                 fontSize: 14,
                 color: isDark ? Colors.grey[500] : Colors.grey[500],
@@ -1332,7 +1354,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               ),
               const SizedBox(width: 8),
               Text(
-                'Found ${_facilities!.length} evacuation centers',
+                'Found ${_facilities!.length} critical facilities',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
