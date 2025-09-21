@@ -9,7 +9,6 @@ import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
-import 'package:marikina_flood_forecast/core/constants.dart';
 
 class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
@@ -632,7 +631,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Widget _buildEmbeddedMap() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       height: _isMapExpanded ? 400.0 : 280.0,
@@ -657,7 +655,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                 height: double.infinity,
                 child: mapbox.MapWidget(
                   key: const ValueKey('evacuation_map'),
-                  resourceOptions: mapbox.ResourceOptions(accessToken: AppConstants.mapboxToken),
                   styleUri: mapbox.MapboxStyles.MAPBOX_STREETS,
                   cameraOptions: mapbox.CameraOptions(
                     center: mapbox.Point(
