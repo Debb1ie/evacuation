@@ -72,8 +72,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.MapboxMap? _mapController;
   mapbox.CircleAnnotationManager? _annotationManager;
   mapbox.PolylineAnnotationManager? _polylineManager;
+  mapbox.PointAnnotationManager? _pointAnnotationManager;
   bool _annotationsReady = false;
   bool _styleLoaded = false;
+
+  // Text label management
+  final Map<String, String> _facilityTextLabels = {}; // Maps facility name to annotation ID
+  final Map<String, Facility> _annotationToFacility = {}; // Maps annotation ID to facility
+  String? _currentlyVisibleLabelId;
 
   late AnimationController _animationController;
   late Animation<double> _mapHeightAnimation;
@@ -120,6 +126,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     _animationController.dispose();
     _annotationManager?.deleteAll();
     _polylineManager?.deleteAll();
+    _pointAnnotationManager?.deleteAll();
     super.dispose();
   }
 
@@ -255,6 +262,12 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       // Clear existing annotations
       await _annotationManager?.deleteAll();
       await _polylineManager?.deleteAll();
+      await _pointAnnotationManager?.deleteAll();
+
+      // Clear text labels
+      _facilityTextLabels.clear();
+      _annotationToFacility.clear();
+      _currentlyVisibleLabelId = null;
 
       // Add selected station marker if available
       final evacuationProvider = context.read<EvacuationStateProvider>();
@@ -291,7 +304,17 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             circleStrokeColor: Colors.white.value,
             circleStrokeWidth: 2.0,
           );
-          await _annotationManager?.create(facilityAnnotation);
+
+          // Create the marker and store its ID for tap handling
+          final annotationId = await _annotationManager?.create(facilityAnnotation);
+
+          // Store mapping between annotation ID and facility
+          if (annotationId != null) {
+            _annotationToFacility[annotationId] = facility;
+          }
+
+          // Create text label for this facility (initially hidden)
+          await _createTextLabelForFacility(facility, annotationId);
         }
       }
 
@@ -436,6 +459,101 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     }
   }
 
+  /// Create a text label for a facility
+  Future<void> _createTextLabelForFacility(Facility facility, String? circleAnnotationId) async {
+    if (_pointAnnotationManager == null) return;
+
+    try {
+      // Create a point annotation with text for the facility name
+      final textAnnotation = mapbox.PointAnnotationOptions(
+        geometry: mapbox.Point(
+          coordinates: mapbox.Position(facility.lon, facility.lat + 0.001), // Slightly above the marker
+        ),
+        text: facility.name,
+        textColor: Colors.black.value,
+        textSize: 12.0,
+        textHaloColor: Colors.white.value,
+        textHaloWidth: 2.0,
+        symbolSortKey: 1.0, // Ensure text appears above markers
+      );
+
+      final textAnnotationId = await _pointAnnotationManager?.create(textAnnotation);
+
+      if (textAnnotationId != null) {
+        // Store the mapping between facility and text label
+        _facilityTextLabels[facility.name] = textAnnotationId;
+
+        // Initially hide the text label
+        await _pointAnnotationManager?.update(textAnnotationId, textAnnotation.copyWith(
+          textOpacity: 0.0, // Start hidden
+        ));
+      }
+    } catch (e) {
+      print('Error creating text label for facility ${facility.name}: $e');
+    }
+  }
+
+  /// Handle tap on facility markers
+  Future<void> _onFacilityMarkerTapped(Facility facility) async {
+    try {
+      // Hide currently visible label if any
+      if (_currentlyVisibleLabelId != null) {
+        final currentAnnotation = _facilityTextLabels.entries.firstWhere(
+          (entry) => entry.value == _currentlyVisibleLabelId,
+          orElse: () => MapEntry('', ''),
+        );
+
+        if (currentAnnotation.key.isNotEmpty) {
+          await _pointAnnotationManager?.update(_currentlyVisibleLabelId!, mapbox.PointAnnotationOptions(
+            geometry: mapbox.Point(
+              coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
+            ),
+            textOpacity: 0.0, // Hide
+          ));
+        }
+      }
+
+      // Show the tapped facility's label
+      final labelId = _facilityTextLabels[facility.name];
+      if (labelId != null) {
+        await _pointAnnotationManager?.update(labelId, mapbox.PointAnnotationOptions(
+          geometry: mapbox.Point(
+            coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
+          ),
+          textOpacity: 1.0, // Show
+        ));
+        _currentlyVisibleLabelId = labelId;
+      }
+    } catch (e) {
+      print('Error handling facility marker tap: $e');
+    }
+  }
+
+  /// Setup tap handling for the map
+  Future<void> _setupMapTapHandling() async {
+    if (_mapController == null) return;
+
+    try {
+      // Add tap listener to detect taps on circle annotations
+      _mapController?.onCircleAnnotationTap.add((event) {
+        final annotationId = event.annotationId;
+        print('Circle annotation tapped: $annotationId');
+
+        // Find which facility this annotation belongs to
+        final facility = _annotationToFacility[annotationId];
+
+        if (facility != null) {
+          print('Tapped facility: ${facility.name}');
+          _onFacilityMarkerTapped(facility);
+        } else {
+          print('No facility found for annotation ID: $annotationId');
+        }
+      });
+    } catch (e) {
+      print('Error setting up map tap handling: $e');
+    }
+  }
+
 
 
 
@@ -476,6 +594,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   onMapCreated: (mapbox.MapboxMap controller) async {
                     print('Map created - controller received');
                     _mapController = controller;
+
+                    // Add tap gesture handling for markers
+                    await _setupMapTapHandling();
                   },
                   onStyleLoadedListener: (mapbox.StyleLoadedEventData event) async {
                     print('Mapbox style loaded');
@@ -485,6 +606,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     
                       _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
                       _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
+                      _pointAnnotationManager ??= await controller.annotations.createPointAnnotationManager();
     
                       print('Annotation managers created successfully');
     
