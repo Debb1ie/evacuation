@@ -709,33 +709,30 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   onMapCreated: (mapbox.MapboxMap controller) async {
                     print('Map created - controller received');
                     _mapController = controller;
-
+                  },
+                  onStyleLoadedListener: (mapbox.StyleLoadedEventData event) async {
+                    print('Mapbox style loaded');
                     try {
-                      // Create annotation managers only after the style is fully loaded
-                      controller.style.addStyleLoadedListener(() async {
-                        print('Mapbox style loaded');
-                        try {
-                          _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
-                          _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
+                      final controller = _mapController;
+                      if (controller == null) return;
 
-                          print('Annotation managers created successfully');
+                      _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
+                      _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
 
-                          _styleLoaded = true;
-                          _annotationsReady = true;
+                      print('Annotation managers created successfully');
 
-                          // Initialize with existing facilities if available
-                          final evacuationProvider = context.read<EvacuationStateProvider>();
-                          if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) async {
-                              await _initializeMapMarkers();
-                            });
-                          }
-                        } catch (e) {
-                          print('Error after style loaded: $e');
-                        }
-                      });
+                      _styleLoaded = true;
+                      _annotationsReady = true;
+
+                      // Initialize with existing facilities if available
+                      final evacuationProvider = context.read<EvacuationStateProvider>();
+                      if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) async {
+                          await _initializeMapMarkers();
+                        });
+                      }
                     } catch (e) {
-                      print('Error setting up style loaded listener: $e');
+                      print('Error after style loaded: $e');
                     }
                   },
                 ),
