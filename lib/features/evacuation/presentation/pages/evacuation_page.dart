@@ -362,24 +362,41 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
   List<Facility> _removeDuplicates(List<Facility> facilities) {
     final List<Facility> unique = [];
+
     for (final facility in facilities) {
       bool isDuplicate = false;
+
+      // First, check for exact duplicates (same name and coordinates)
       for (final existing in unique) {
-        final distance = _calculateDistance(
-          facility.lat,
-          facility.lon,
-          existing.lat,
-          existing.lon,
-        );
-        if (distance < 0.1) {
+        if (facility.name == existing.name &&
+            facility.lat == existing.lat &&
+            facility.lon == existing.lon) {
           isDuplicate = true;
           break;
         }
       }
+
+      // If not an exact duplicate, check for close proximity duplicates
+      if (!isDuplicate) {
+        for (final existing in unique) {
+          final distance = _calculateDistance(
+            facility.lat,
+            facility.lon,
+            existing.lat,
+            existing.lon,
+          );
+          if (distance < 0.1) { // 100 meters threshold
+            isDuplicate = true;
+            break;
+          }
+        }
+      }
+
       if (!isDuplicate) {
         unique.add(facility);
       }
     }
+
     return unique;
   }
 

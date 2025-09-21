@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart' as geo;
 
 // --- Enums for Unit Types ---
 
@@ -26,7 +27,7 @@ class SettingsViewModel extends ChangeNotifier {
 
   // General Settings
   bool _timeFormat24h = true;
-  bool _locationServicesEnabled = true;
+  bool _locationServicesEnabled = false; // Default to false as requested
   ThemeMode _themeMode = ThemeMode.system;
 
   // --- Public Getters ---
@@ -115,6 +116,38 @@ class SettingsViewModel extends ChangeNotifier {
     debugPrint('Location services set to: $enabled');
     _saveSettings();
     notifyListeners();
+  }
+
+  /// Request location permissions when user enables location services
+  Future<bool> requestLocationPermission() async {
+    try {
+      // Check if location services are enabled on device
+      bool serviceEnabled = await geo.Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        debugPrint('Location services are disabled on device');
+        return false;
+      }
+
+      // Check current permission status
+      geo.LocationPermission permission = await geo.Geolocator.checkPermission();
+
+      if (permission == geo.LocationPermission.denied) {
+        // Request permission
+        permission = await geo.Geolocator.requestPermission();
+        debugPrint('Location permission requested: $permission');
+        return permission == geo.LocationPermission.whileInUse ||
+               permission == geo.LocationPermission.always;
+      } else if (permission == geo.LocationPermission.deniedForever) {
+        debugPrint('Location permissions are permanently denied');
+        return false;
+      } else {
+        debugPrint('Location permission already granted: $permission');
+        return true;
+      }
+    } catch (e) {
+      debugPrint('Error requesting location permission: $e');
+      return false;
+    }
   }
 
   void setThemeMode(ThemeMode mode) {

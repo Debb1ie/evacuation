@@ -87,7 +87,19 @@ class ProfilePage extends StatelessWidget {
                   title: 'Location Settings',
                   subtitle: 'Access current location',
                   value: model.locationServicesEnabled,
-                  onChanged: model.setLocationServices,
+                  onChanged: (enabled) async {
+                    if (enabled) {
+                      // Request permission when enabling location services
+                      final granted = await model.requestLocationPermission();
+                      if (!granted) {
+                        // If permission denied, don't enable the setting
+                        debugPrint('Location permission denied, keeping setting OFF');
+                        return;
+                      }
+                    }
+                    // Update the setting
+                    model.setLocationServices(enabled);
+                  },
                 ),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Account Management'),
