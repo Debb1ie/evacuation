@@ -35,12 +35,19 @@ class Facility {
 
     // Extract or infer facility type
     String facilityType = 'facility';
-    if (name.toLowerCase().contains('hospital')) facilityType = 'hospital';
-    else if (name.toLowerCase().contains('clinic')) facilityType = 'clinic';
-    else if (name.toLowerCase().contains('health')) facilityType = 'health';
-    else if (name.toLowerCase().contains('school')) facilityType = 'school';
-    else if (name.toLowerCase().contains('police')) facilityType = 'police';
-    else if (name.toLowerCase().contains('fire')) facilityType = 'fire';
+    if (name.toLowerCase().contains('hospital')) {
+      facilityType = 'hospital';
+    } else if (name.toLowerCase().contains('clinic')) {
+      facilityType = 'clinic';
+    } else if (name.toLowerCase().contains('health')) {
+      facilityType = 'health';
+    } else if (name.toLowerCase().contains('school')) {
+      facilityType = 'school';
+    } else if (name.toLowerCase().contains('police')) {
+      facilityType = 'police';
+    } else if (name.toLowerCase().contains('fire')) {
+      facilityType = 'fire';
+    }
 
     return Facility(
       name: name,
@@ -67,12 +74,19 @@ class Facility {
 
     String facilityType = 'facility';
     final category = json['properties']?['category'] as String? ?? '';
-    if (category.contains('hospital') || category.contains('medical')) facilityType = 'hospital';
-    else if (category.contains('clinic')) facilityType = 'clinic';
-    else if (category.contains('health')) facilityType = 'health';
-    else if (category.contains('school') || category.contains('education')) facilityType = 'school';
-    else if (category.contains('police') || category.contains('law')) facilityType = 'police';
-    else if (category.contains('fire') || category.contains('emergency')) facilityType = 'fire';
+    if (category.contains('hospital') || category.contains('medical')) {
+      facilityType = 'hospital';
+    } else if (category.contains('clinic')) {
+      facilityType = 'clinic';
+    } else if (category.contains('health')) {
+      facilityType = 'health';
+    } else if (category.contains('school') || category.contains('education')) {
+      facilityType = 'school';
+    } else if (category.contains('police') || category.contains('law')) {
+      facilityType = 'police';
+    } else if (category.contains('fire') || category.contains('emergency')) {
+      facilityType = 'fire';
+    }
 
     return Facility(
       name: name,

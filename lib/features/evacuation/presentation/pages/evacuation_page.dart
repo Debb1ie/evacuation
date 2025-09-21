@@ -10,6 +10,7 @@ import '../services/noah_facility_service.dart';
 import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
 
 class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
@@ -533,8 +534,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _updateMapWithRoute() async {
-    if (_mapController == null || _userPosition == null || _selectedFacility == null)
+    if (_mapController == null || _userPosition == null || _selectedFacility == null) {
       return;
+    }
 
     try {
       await _annotationManager?.deleteAll();

@@ -18,7 +18,7 @@ class MapboxInitializationService {
       _logger.i('🔧 Initializing Mapbox with token...');
 
       // Set the access token for Mapbox
-      await mapbox.MapboxOptions.setAccessToken(AppConstants.mapboxToken);
+      mapbox.MapboxOptions.setAccessToken(AppConstants.mapboxToken);
 
       _isInitialized = true;
       _logger.i('✅ Mapbox initialized successfully');
