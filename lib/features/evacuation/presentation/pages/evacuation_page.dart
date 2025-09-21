@@ -585,14 +585,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                      # Register CircleAnnotation tap handling using tapEvents callback
-                      _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
-                        final facility = _circleIdToFacility[ann.id];
-                        if (facility != null) {
-                          // ignore: discarded_futures
-                          _onFacilityMarkerTapped(facility);
-                        }
-                      });
+                       // Register CircleAnnotation tap handling using tapEvents callback
+                       _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
+                         final facility = _circleIdToFacility[ann.id];
+                         if (facility != null) {
+                           // ignore: discarded_futures
+                           _onFacilityMarkerTapped(facility);
+                         }
+                       });
     
                       // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
                       try {
