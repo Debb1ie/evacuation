@@ -25,7 +25,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   String? _selectedArea;
   List<Facility>? _facilities;
   bool _isLoading = false;
-  bool _showDropdown = false;
   bool _isMapExpanded = false;
   bool _mapboxReady = false;
 
@@ -439,45 +438,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     return degrees * (math.pi / 180);
   }
 
-  /// Get marker color based on facility type
-  Color _getMarkerColorForFacilityType(String type) {
-    switch (type.toLowerCase()) {
-      case 'hospital':
-      case 'clinic':
-      case 'health':
-        return Colors.red; // Red for medical facilities
-      case 'school':
-        return Colors.blue; // Blue for schools
-      case 'police':
-        return Colors.purple; // Purple for police stations
-      case 'fire':
-        return Colors.orange; // Orange for fire stations
-      case 'pharmacy':
-        return Colors.green; // Green for pharmacies
-      default:
-        return Colors.grey; // Grey for other facilities
-    }
-  }
-
-  /// Get icon based on facility type
-  IconData _getIconForFacilityType(String type) {
-    switch (type.toLowerCase()) {
-      case 'hospital':
-      case 'clinic':
-      case 'health':
-        return Icons.local_hospital;
-      case 'school':
-        return Icons.school;
-      case 'police':
-        return Icons.local_police;
-      case 'fire':
-        return Icons.local_fire_department;
-      case 'pharmacy':
-        return Icons.local_pharmacy;
-      default:
-        return Icons.business;
-    }
-  }
 
   Future<void> _showDirectionsInMap(Facility facility) async {
     _userPosition ??= await _getUserLocation();
@@ -815,208 +775,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     );
   }
 
-  Widget _buildFacilityCard(Facility facility) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withOpacity(0.3), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black26 : Colors.grey.withOpacity(0.1),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: InkWell(
-        onTap: () {
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              backgroundColor: isDark ? Colors.grey[800] : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: Row(
-                children: [
-                  Icon(_getIconForFacilityType(facility.type), color: _getMarkerColorForFacilityType(facility.type)),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      facility.name,
-                      style: TextStyle(color: isDark ? Colors.white : Colors.black),
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Distance: ${facility.distance.toStringAsFixed(2)} km away',
-                    style: TextStyle(
-                      color: isDark ? Colors.white70 : Colors.black87,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Address: ${facility.address ?? 'Address not available'}',
-                    style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
-                  ),
-                  SizedBox(height: 12),
-                  Container(
-                    padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.people, color: Colors.red, size: 16),
-                        SizedBox(width: 8),
-                        Text(
-                          'Capacity: ${facility.capacity} people',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    'Close',
-                    style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    _showDirectionsInMap(facility);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: Icon(Icons.directions, size: 18),
-                  label: Text('Get Directions'),
-                ),
-              ],
-            ),
-          );
-        },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  _getIconForFacilityType(facility.type),
-                  color: _getMarkerColorForFacilityType(facility.type),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      facility.name,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white : Colors.black,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: true,
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
-                        SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${facility.distance.toStringAsFixed(2)} km away',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isDark ? Colors.grey[400] : Colors.grey[600],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Spacer(),
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          constraints: BoxConstraints(maxWidth: 80),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            facility.type.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: _getMarkerColorForFacilityType(facility.type),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: 40),
-                        child: ElevatedButton.icon(
-                          onPressed: () => _showDirectionsInMap(facility),
-                          icon: _isLoading ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          ) : Icon(Icons.directions, size: 18),
-                          label: Text(_isLoading ? 'Loading...' : 'Get Directions'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1050,22 +808,20 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             tooltip: 'Get my location',
           ),
           IconButton(
-            icon: const Icon(Icons.emergency, color: Colors.white),
+            icon: const Icon(Icons.list, color: Colors.white),
             onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text('Critical Facilities Info'),
-                  content: Text('Showing the nearest 5 critical facilities (schools, hospitals, fire stations, police stations) within 2km from the selected Marikina station.\n\nSelect a station from the dropdown to view critical facilities near that location.\n\nEnable location access for better results.'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text('Got it'),
-                    ),
-                  ],
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => FacilitiesListPage(
+                    facilities: _facilities,
+                    selectedArea: _selectedArea,
+                    isLoading: _isLoading,
+                  ),
                 ),
               );
             },
+            tooltip: 'View Facilities List',
           ),
         ],
       ),
@@ -1114,119 +870,62 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                 ),
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Column(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _showDropdown = !_showDropdown;
-                          });
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => FacilitiesListPage(
+                            facilities: _facilities,
+                            selectedArea: _selectedArea,
+                            isLoading: _isLoading,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.emergency_share,
-                                  color: Colors.red,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    _selectedArea ?? 'Select a Station',
-                                    style: TextStyle(
-                                      color: _selectedArea == null ? Colors.grey[600] : Colors.black87,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Icon(
-                                  _showDropdown ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                                  color: Colors.black87,
-                                ),
-                              ],
+                        ),
+                      );
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.emergency_share,
+                              color: Colors.red,
+                              size: 20,
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _selectedArea != null
+                                    ? 'Facilities near $_selectedArea Station'
+                                    : 'Tap to select station and view facilities',
+                                style: TextStyle(
+                                  color: _selectedArea != null ? Colors.black87 : Colors.grey[600],
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_ios,
+                              color: Colors.grey[400],
+                              size: 16,
+                            ),
+                          ],
                         ),
                       ),
-                      if (_showDropdown)
-                        Container(
-                          margin: const EdgeInsets.only(top: 8),
-                          constraints: BoxConstraints(maxHeight: 200),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey[300]!, width: 1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: SingleChildScrollView(
-                            child: Column(
-                              children: [
-                                ...context.watch<StationProvider>().stations.map((station) {
-                                  final isLast = station == context.watch<StationProvider>().stations.last;
-                                  return InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedArea = station.name;
-                                      });
-                                      _loadEvacuationCentersForArea(station.name);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        border: !isLast ? Border(bottom: BorderSide(
-                                            color: Colors.grey[300]!,
-                                            width: 0.5
-                                        )) : null,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.emergency,
-                                            color: Colors.red[600],
-                                            size: 16,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Text(
-                                              '${station.name} Station',
-                                              style: TextStyle(
-                                                color: Colors.black87,
-                                                fontSize: 14,
-                                                fontWeight: _selectedArea == station.name ? FontWeight.w600 : FontWeight.normal,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -1235,14 +934,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           Expanded(
             child: Container(
               color: isDark ? Colors.black : Colors.grey[50],
-              child: Column(
-                children: [
-                  _buildEmbeddedMap(),
-                  Expanded(
-                    child: _buildFacilitiesList(),
-                  ),
-                ],
-              ),
+              child: _buildEmbeddedMap(),
             ),
           ),
         ],
@@ -1250,143 +942,4 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     );
   }
 
-  Widget _buildFacilitiesList() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // Always return a scrollable to prevent RenderFlex overflow in tight layouts
-    if (_isLoading) {
-      return ListView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Loading critical facilities...',
-                  style: TextStyle(
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Searching within 2km from ${_selectedArea ?? "selected station"}',
-                  style: TextStyle(
-                    color: isDark ? Colors.grey[500] : Colors.grey[500],
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (_facilities == null || _facilities!.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.emergency_share,
-                    size: 64,
-                    color: Colors.grey[400],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No critical facilities found',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Try selecting a different station',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isDark ? Colors.grey[500] : Colors.grey[500],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: _loadAllAreaEvacuationCenters,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Refresh Search'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    // Data state: use a single ListView; header is first item
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 16),
-      itemCount: _facilities!.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.emergency_share,
-                  color: Colors.red,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Found ${_facilities!.length} critical facilities',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const Spacer(),
-                if (_selectedArea != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _selectedArea!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }
-        return _buildFacilityCard(_facilities![index - 1]);
-      },
-    );
-  }
 }
