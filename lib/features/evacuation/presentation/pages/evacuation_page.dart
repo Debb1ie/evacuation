@@ -9,7 +9,7 @@ import '../services/mapbox_service.dart';
 import '../services/noah_facility_service.dart';
 import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
-import '../../home/application/station_provider.dart';
+import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 
 class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
