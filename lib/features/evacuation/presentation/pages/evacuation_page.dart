@@ -6,7 +6,6 @@ import '../models/critical_facility.dart';
 import '../services/noah_facility_service.dart';
 import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
-import 'dart:async';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
 import 'facilities_list_page.dart';
@@ -75,7 +74,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.PointAnnotationManager? _pointAnnotationManager;
   bool _annotationsReady = false;
   bool _styleLoaded = false;
-  StreamSubscription<mapbox.CircleAnnotation>? _circleTapSub;
 
   // Text label management
   final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
@@ -128,7 +126,6 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     _annotationManager?.deleteAll();
     _polylineManager?.deleteAll();
     _pointAnnotationManager?.deleteAll();
-    _circleTapSub?.cancel();
     super.dispose();
   }
 
@@ -588,9 +585,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                      // Register CircleAnnotation tap handling using tapEvents stream
-                      _circleTapSub?.cancel();
-                      _circleTapSub = _annotationManager?.tapEvents.listen((mapbox.CircleAnnotation ann) {
+                      // Register CircleAnnotation tap handling using tapEvents callback
+                      _annotationManager?.tapEvents((mapbox.CircleAnnotation ann) {
                         final facility = _circleIdToFacility[ann.id];
                         if (facility != null) {
                           // ignore: discarded_futures
@@ -1084,7 +1080,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 8,
                               offset: Offset(0, 2),
                             ),
@@ -1176,7 +1172,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 8,
                               offset: Offset(0, 2),
                             ),
