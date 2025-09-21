@@ -3,7 +3,6 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mapbox;
 import 'package:provider/provider.dart';
 import 'package:flutter/scheduler.dart';
 import '../models/critical_facility.dart';
-import '../services/mapbox_service.dart';
 import '../services/noah_facility_service.dart';
 import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
@@ -77,9 +76,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   bool _styleLoaded = false;
 
   // Text label management
-  final Map<String, String> _facilityTextLabels = {}; // Maps facility name to annotation ID
-  final Map<String, Facility> _annotationToFacility = {}; // Maps annotation ID to facility
-  String? _currentlyVisibleLabelId;
+  final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
+  mapbox.PointAnnotation? _currentlyVisibleLabel;
 
   late AnimationController _animationController;
   late Animation<double> _mapHeightAnimation;
@@ -266,8 +264,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
       // Clear text labels
       _facilityTextLabels.clear();
-      _annotationToFacility.clear();
-      _currentlyVisibleLabelId = null;
+      _currentlyVisibleLabel = null;
 
       // Add selected station marker if available
       final evacuationProvider = context.read<EvacuationStateProvider>();
@@ -305,16 +302,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
             circleStrokeWidth: 2.0,
           );
 
-          // Create the marker and store its ID for tap handling
-          final annotationId = await _annotationManager?.create(facilityAnnotation);
-
-          // Store mapping between annotation ID and facility
-          if (annotationId != null) {
-            _annotationToFacility[annotationId.toString()] = facility;
-          }
+          // Create the marker
+          final annotation = await _annotationManager?.create(facilityAnnotation);
 
           // Create text label for this facility (initially hidden)
-          await _createTextLabelForFacility(facility, annotationId);
+          await _createTextLabelForFacility(facility);
         }
       }
 
@@ -460,12 +452,12 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   /// Create a text label for a facility
-  Future<void> _createTextLabelForFacility(Facility facility, String? circleAnnotationId) async {
+  Future<void> _createTextLabelForFacility(Facility facility) async {
     if (_pointAnnotationManager == null) return;
 
     try {
       // Create a point annotation with text for the facility name
-      final textAnnotation = mapbox.PointAnnotationOptions(
+      final textOptions = mapbox.PointAnnotationOptions(
         geometry: mapbox.Point(
           coordinates: mapbox.Position(facility.lon, facility.lat + 0.001), // Slightly above the marker
         ),
@@ -474,27 +466,15 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         textSize: 12.0,
         textHaloColor: Colors.white.value,
         textHaloWidth: 2.0,
+        textOpacity: 0.0, // Start hidden
         symbolSortKey: 1.0, // Ensure text appears above markers
       );
 
-      final textAnnotationId = await _pointAnnotationManager?.create(textAnnotation);
+      final created = await _pointAnnotationManager?.create(textOptions);
 
-      if (textAnnotationId != null) {
+      if (created != null) {
         // Store the mapping between facility and text label
-        _facilityTextLabels[facility.name] = textAnnotationId.toString();
-
-        // Initially hide the text label
-        await _pointAnnotationManager?.update(textAnnotationId, mapbox.PointAnnotationOptions(
-          geometry: mapbox.Point(
-            coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
-          ),
-          textField: facility.name,
-          textColor: Colors.black.value,
-          textSize: 12.0,
-          textHaloColor: Colors.white.value,
-          textHaloWidth: 2.0,
-          textOpacity: 0.0, // Start hidden
-        ));
+        _facilityTextLabels[facility.name] = created;
       }
     } catch (e) {
       print('Error creating text label for facility ${facility.name}: $e');
@@ -505,34 +485,17 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   Future<void> _onFacilityMarkerTapped(Facility facility) async {
     try {
       // Hide currently visible label if any
-      if (_currentlyVisibleLabelId != null) {
-        final currentAnnotation = _facilityTextLabels.entries.firstWhere(
-          (entry) => entry.value == _currentlyVisibleLabelId,
-          orElse: () => MapEntry('', ''),
-        );
-
-        if (currentAnnotation.key.isNotEmpty) {
-          await _pointAnnotationManager?.update(_currentlyVisibleLabelId!, mapbox.PointAnnotationOptions(
-            geometry: mapbox.Point(
-              coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
-            ),
-            textField: currentAnnotation.key,
-            textOpacity: 0.0, // Hide
-          ));
-        }
+      if (_currentlyVisibleLabel != null) {
+        _currentlyVisibleLabel!.textOpacity = 0.0;
+        await _pointAnnotationManager?.update(_currentlyVisibleLabel!);
       }
 
       // Show the tapped facility's label
-      final labelId = _facilityTextLabels[facility.name];
-      if (labelId != null) {
-        await _pointAnnotationManager?.update(labelId, mapbox.PointAnnotationOptions(
-          geometry: mapbox.Point(
-            coordinates: mapbox.Position(facility.lon, facility.lat + 0.001),
-          ),
-          textField: facility.name,
-          textOpacity: 1.0, // Show
-        ));
-        _currentlyVisibleLabelId = labelId;
+      final labelAnnotation = _facilityTextLabels[facility.name];
+      if (labelAnnotation != null) {
+        labelAnnotation.textOpacity = 1.0;
+        await _pointAnnotationManager?.update(labelAnnotation);
+        _currentlyVisibleLabel = labelAnnotation;
       }
     } catch (e) {
       print('Error handling facility marker tap: $e');
