@@ -9,6 +9,7 @@ import '../services/mapbox_initialization_service.dart';
 import 'dart:math' as math;
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
+import 'package:marikina_flood_forecast/core/constants.dart';
 
 class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
@@ -27,6 +28,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   bool _isLoading = false;
   bool _showDropdown = false;
   bool _isMapExpanded = false;
+  bool _mapboxReady = false;
 
   mapbox.MapboxMap? _mapController;
   mapbox.CircleAnnotationManager? _annotationManager;
@@ -61,9 +63,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
     // Delay the loading to ensure widget is fully initialized
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Ensure Mapbox is initialized before loading facilities
+      // Ensure Mapbox is initialized before creating any MapWidget
       await MapboxInitializationService.ensureInitialized();
-      _loadAllAreaEvacuationCenters();
+      if (mounted) {
+        setState(() {
+          _mapboxReady = true;
+        });
+      }
+      await _loadAllAreaEvacuationCenters();
     });
   }
 
@@ -644,40 +651,50 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(12),
         child: Stack(
           children: [
-            Container(
-              width: double.infinity,
-              height: double.infinity,
-              child: mapbox.MapWidget(
-                key: const ValueKey('evacuation_map'),
-                styleUri: mapbox.MapboxStyles.MAPBOX_STREETS,
-                cameraOptions: mapbox.CameraOptions(
-                  center: mapbox.Point(
-                    coordinates: mapbox.Position(121.1028, 14.6507),
+            if (_mapboxReady)
+              Container(
+                width: double.infinity,
+                height: double.infinity,
+                child: mapbox.MapWidget(
+                  key: const ValueKey('evacuation_map'),
+                  resourceOptions: mapbox.ResourceOptions(accessToken: AppConstants.mapboxToken),
+                  styleUri: mapbox.MapboxStyles.MAPBOX_STREETS,
+                  cameraOptions: mapbox.CameraOptions(
+                    center: mapbox.Point(
+                      coordinates: mapbox.Position(121.1028, 14.6507),
+                    ),
+                    zoom: 12.0,
                   ),
-                  zoom: 12.0,
-                ),
-                onMapCreated: (mapbox.MapboxMap controller) async {
-                  print('Map created - controller received');
-                  _mapController = controller;
+                  onMapCreated: (mapbox.MapboxMap controller) async {
+                    print('Map created - controller received');
+                    _mapController = controller;
 
-                  try {
-                    // Create annotation managers
-                    _annotationManager = await controller.annotations.createCircleAnnotationManager();
-                    _polylineManager = await controller.annotations.createPolylineAnnotationManager();
+                    try {
+                      // Create annotation managers
+                      _annotationManager = await controller.annotations.createCircleAnnotationManager();
+                      _polylineManager = await controller.annotations.createPolylineAnnotationManager();
 
-                    print('Annotation managers created successfully');
+                      print('Annotation managers created successfully');
 
-                    // Initialize with existing facilities if available
-                    if (_facilities != null && _facilities!.isNotEmpty) {
-                      await _initializeMapMarkers();
+                      // Initialize with existing facilities if available
+                      if (_facilities != null && _facilities!.isNotEmpty) {
+                        await _initializeMapMarkers();
+                      }
+                    } catch (e) {
+                      print('Error creating annotation managers: $e');
                     }
-
-                  } catch (e) {
-                    print('Error creating annotation managers: $e');
-                  }
-                },
+                  },
+                ),
+              )
+            else
+              Container(
+                width: double.infinity,
+                height: double.infinity,
+                color: Colors.black12,
+                child: const Center(
+                  child: CircularProgressIndicator(),
+                ),
               ),
-            ),
 
             // Map title overlay
             Positioned(
@@ -1301,44 +1318,57 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     }
 
     if (_facilities == null || _facilities!.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.emergency_share,
-              size: 64,
-              color: Colors.grey[400],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No critical facilities found',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.emergency_share,
+                        size: 64,
+                        color: Colors.grey[400],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No critical facilities found',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Try selecting a different station',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? Colors.grey[500] : Colors.grey[500],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _loadAllAreaEvacuationCenters,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Refresh Search'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Try selecting a different station',
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? Colors.grey[500] : Colors.grey[500],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: _loadAllAreaEvacuationCenters,
-              icon: Icon(Icons.refresh),
-              label: Text('Refresh Search'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       );
     }
 
