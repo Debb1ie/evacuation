@@ -1,20 +1,1374 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' as geo;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mapbox;
+import 'package:permission_handler/permission_handler.dart';
+import 'package:marikina_flood_forecast/core/constants.dart';
+import '../models/critical_facility.dart';
+import '../services/mapbox_service.dart';
+import 'dart:math' as math;
+import '../services/noah_facility_service.dart';
 
-class EvacuationPage extends StatelessWidget {
+class EvacuationPage extends StatefulWidget {
   const EvacuationPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Evacuation Centers'),
+  State<EvacuationPage> createState() => _EvacuationPageState();
+}
+
+class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStateMixin {
+  geo.Position? _userPosition;
+  Facility? _selectedFacility;
+  List<List<double>>? _routePoints;
+  String? _routeInfo;
+  String? _selectedArea;
+  List<Facility>? _facilities;
+  bool _isLoading = false;
+  bool _showDropdown = false;
+  bool _isMapExpanded = false;
+
+  mapbox.MapboxMap? _mapController;
+  mapbox.CircleAnnotationManager? _annotationManager;
+  mapbox.PolylineAnnotationManager? _polylineManager;
+
+  late AnimationController _animationController;
+  late Animation<double> _mapHeightAnimation;
+
+  // Focus on the 5 main evacuation areas
+  final List<String> _mainAreas = [
+    'NANGKA',
+    'TUMANA',
+    'STO NINO',
+    'SAN MATEO',
+    'MONTALBAN',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _mapHeightAnimation = Tween<double>(
+      begin: 200.0,
+      end: 400.0,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeInOut,
+    ));
+
+    // Delay the loading to ensure widget is fully initialized
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadAllAreaEvacuationCenters();
+    });
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    _annotationManager?.deleteAll();
+    _polylineManager?.deleteAll();
+    super.dispose();
+  }
+
+  Future<geo.Position?> _getUserLocation() async {
+    // Check if location services are enabled
+    bool serviceEnabled = await geo.Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Location services are disabled. Please enable them in settings.'),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: () async {
+                await geo.Geolocator.openLocationSettings();
+              },
+            ),
+          ),
+        );
+      }
+      return null;
+    }
+
+    // Check location permission
+    geo.LocationPermission permission = await geo.Geolocator.checkPermission();
+
+    if (permission == geo.LocationPermission.denied) {
+      permission = await geo.Geolocator.requestPermission();
+      if (permission == geo.LocationPermission.denied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Location permission denied'),
+              action: SnackBarAction(
+                label: 'Settings',
+                onPressed: () async {
+                  await geo.Geolocator.openAppSettings();
+                },
+              ),
+            ),
+          );
+        }
+        return null;
+      }
+    }
+
+    if (permission == geo.LocationPermission.deniedForever) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Location permissions are permanently denied. Please enable them in app settings.'),
+            action: SnackBarAction(
+              label: 'Settings',
+              onPressed: () async {
+                await geo.Geolocator.openAppSettings();
+              },
+            ),
+          ),
+        );
+      }
+      return null;
+    }
+
+    // Get location with timeout
+    try {
+      return await geo.Geolocator.getCurrentPosition(
+        desiredAccuracy: geo.LocationAccuracy.high,
+        timeLimit: Duration(seconds: 10),
+      );
+    } catch (e) {
+      print('Error getting location: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to get location: $e')),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _loadAllAreaEvacuationCenters() async {
+    setState(() {
+      _isLoading = true;
+      _facilities = null;
+    });
+
+    final List<Facility> allFacilities = [];
+
+    try {
+      // Get user location first
+      _userPosition ??= await _getUserLocation();
+
+      if (_userPosition != null) {
+        // Search evacuation centers from user's location with 2km radius
+        final facilities = await MapboxService.getEvacuationCenters(
+          _userPosition!.latitude,
+          _userPosition!.longitude,
+          AppConstants.defaultSearchRadius,
+        );
+        allFacilities.addAll(facilities);
+      } else {
+        // If no user location, search from each area center
+        for (String area in _mainAreas) {
+          final coordinates = AppConstants.areaCoordinates[area];
+          if (coordinates != null) {
+            try {
+              final facilities = await MapboxService.getEvacuationCenters(
+                coordinates['lat']!,
+                coordinates['lon']!,
+                AppConstants.defaultSearchRadius,
+              );
+
+              final facilitiesWithArea = facilities.map((facility) =>
+                  Facility(
+                    name: '${facility.name} ($area)',
+                    lat: facility.lat,
+                    lon: facility.lon,
+                    distance: facility.distance,
+                    type: 'evacuation',
+                    address: '${facility.address ?? ''} - $area',
+                    capacity: facility.capacity,
+                  )
+              ).toList();
+
+              allFacilities.addAll(facilitiesWithArea);
+            } catch (e) {
+              print('Error loading evacuation centers for $area: $e');
+            }
+          }
+        }
+      }
+
+      // Remove duplicates and sort by distance
+      final uniqueFacilities = _removeDuplicates(allFacilities);
+      uniqueFacilities.sort((a, b) => a.distance.compareTo(b.distance));
+
+      // Limit to 5 closest evacuation centers
+      final limitedFacilities = uniqueFacilities.take(5).toList();
+
+      setState(() {
+        _facilities = limitedFacilities;
+        _isLoading = false;
+      });
+
+      print('Loaded ${limitedFacilities.length} evacuation centers');
+
+      // Initialize map with evacuation centers after loading
+      if (_mapController != null && _facilities != null && _facilities!.isNotEmpty) {
+        await _initializeMapMarkers();
+      }
+
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading evacuation centers: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _loadEvacuationCentersForArea(String area) async {
+    setState(() {
+      _isLoading = true;
+      _facilities = null;
+      _showDropdown = false;
+    });
+
+    final coordinates = AppConstants.areaCoordinates[area];
+    if (coordinates != null) {
+      try {
+        final facilities = await MapboxService.getEvacuationCenters(
+          coordinates['lat']!,
+          coordinates['lon']!,
+          AppConstants.defaultSearchRadius,
+        );
+
+        final facilitiesWithArea = facilities.map((facility) =>
+            Facility(
+              name: '${facility.name} ($area)',
+              lat: facility.lat,
+              lon: facility.lon,
+              distance: facility.distance,
+              type: 'evacuation',
+              address: '${facility.address ?? ''} - $area',
+              capacity: facility.capacity,
+            )
+        ).toList();
+
+        setState(() {
+          _facilities = facilitiesWithArea;
+          _isLoading = false;
+        });
+
+        // Initialize map markers after loading
+        if (_mapController != null && _facilities != null && _facilities!.isNotEmpty) {
+          await _initializeMapMarkers();
+        }
+      } catch (e) {
+        setState(() {
+          _isLoading = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error loading evacuation centers: $e')),
+          );
+        }
+      }
+    } else {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _initializeMapMarkers() async {
+    if (_mapController == null || _facilities == null || _facilities!.isEmpty) return;
+
+    try {
+      // Clear existing annotations
+      await _annotationManager?.deleteAll();
+      await _polylineManager?.deleteAll();
+
+      // Add user location marker if available
+      if (_userPosition != null) {
+        final userAnnotation = mapbox.CircleAnnotationOptions(
+          geometry: mapbox.Point(
+              coordinates: mapbox.Position(_userPosition!.longitude, _userPosition!.latitude)
+          ),
+          circleColor: Colors.blue.value,
+          circleRadius: 8.0,
+          circleStrokeColor: Colors.white.value,
+          circleStrokeWidth: 2.0,
+        );
+        await _annotationManager?.create(userAnnotation);
+      }
+
+      // Add evacuation center markers
+      for (final facility in _facilities!) {
+        final facilityAnnotation = mapbox.CircleAnnotationOptions(
+          geometry: mapbox.Point(
+              coordinates: mapbox.Position(facility.lon, facility.lat)
+          ),
+          circleColor: Colors.red.value,
+          circleRadius: 10.0,
+          circleStrokeColor: Colors.white.value,
+          circleStrokeWidth: 2.0,
+        );
+        await _annotationManager?.create(facilityAnnotation);
+      }
+
+      // Adjust camera to show all markers
+      await _adjustCameraToShowAllMarkers();
+    } catch (e) {
+      print('Error initializing map markers: $e');
+    }
+  }
+
+  Future<void> _adjustCameraToShowAllMarkers() async {
+    if (_mapController == null || _facilities == null || _facilities!.isEmpty) return;
+
+    try {
+      double minLat = _facilities!.first.lat;
+      double maxLat = _facilities!.first.lat;
+      double minLon = _facilities!.first.lon;
+      double maxLon = _facilities!.first.lon;
+
+      // Include user position in bounds calculation
+      if (_userPosition != null) {
+        minLat = math.min(minLat, _userPosition!.latitude);
+        maxLat = math.max(maxLat, _userPosition!.latitude);
+        minLon = math.min(minLon, _userPosition!.longitude);
+        maxLon = math.max(maxLon, _userPosition!.longitude);
+      }
+
+      // Calculate bounds from all facilities
+      for (final facility in _facilities!) {
+        minLat = math.min(minLat, facility.lat);
+        maxLat = math.max(maxLat, facility.lat);
+        minLon = math.min(minLon, facility.lon);
+        maxLon = math.max(maxLon, facility.lon);
+      }
+
+      // Add padding
+      double latPadding = (maxLat - minLat) * 0.2;
+      double lonPadding = (maxLon - minLon) * 0.2;
+
+      // Ensure minimum padding
+      if (latPadding < 0.01) latPadding = 0.01;
+      if (lonPadding < 0.01) lonPadding = 0.01;
+
+      final bounds = mapbox.CoordinateBounds(
+        southwest: mapbox.Point(
+            coordinates: mapbox.Position(minLon - lonPadding, minLat - latPadding)
+        ),
+        northeast: mapbox.Point(
+            coordinates: mapbox.Position(maxLon + lonPadding, maxLat + latPadding)
+        ),
+        infiniteBounds: false,
+      );
+
+      // Calculate center and appropriate zoom
+      final centerLat = (minLat + maxLat) / 2;
+      final centerLon = (minLon + maxLon) / 2;
+
+      final cameraOptions = mapbox.CameraOptions(
+        center: mapbox.Point(
+            coordinates: mapbox.Position(centerLon, centerLat)
+        ),
+        zoom: 13.0, // Adjusted zoom for better view
+      );
+
+      final animationOptions = mapbox.MapAnimationOptions(duration: 1000);
+      await _mapController?.easeTo(cameraOptions, animationOptions);
+    } catch (e) {
+      print('Error adjusting camera: $e');
+    }
+  }
+
+  List<Facility> _removeDuplicates(List<Facility> facilities) {
+    final List<Facility> unique = [];
+    for (final facility in facilities) {
+      bool isDuplicate = false;
+      for (final existing in unique) {
+        final distance = _calculateDistance(
+          facility.lat,
+          facility.lon,
+          existing.lat,
+          existing.lon,
+        );
+        if (distance < 0.1) {
+          isDuplicate = true;
+          break;
+        }
+      }
+      if (!isDuplicate) {
+        unique.add(facility);
+      }
+    }
+    return unique;
+  }
+
+  double _calculateDistance(double lat1, double lon1, double lat2, double lon2) {
+    const double earthRadius = 6371;
+    final double dLat = _degreesToRadians(lat2 - lat1);
+    final double dLon = _degreesToRadians(lon2 - lon1);
+    final double a =
+        (math.sin(dLat / 2) * math.sin(dLat / 2)) +
+            math.cos(_degreesToRadians(lat1)) * math.cos(_degreesToRadians(lat2)) *
+                (math.sin(dLon / 2) * math.sin(dLon / 2));
+    final double c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadius * c;
+  }
+
+  double _degreesToRadians(double degrees) {
+    return degrees * (math.pi / 180);
+  }
+
+  Future<void> _showDirectionsInMap(Facility facility) async {
+    _userPosition ??= await _getUserLocation();
+    if (_userPosition == null) return;
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final routeData = await MapboxService.getDetailedRoute(
+        _userPosition!.latitude,
+        _userPosition!.longitude,
+        facility.lat,
+        facility.lon,
+      );
+
+      if (routeData != null) {
+        _routePoints = routeData['coordinates'] as List<List<double>>?;
+        _routeInfo = '${routeData['distance_formatted']} • ${routeData['duration_formatted']}';
+
+        setState(() {
+          _selectedFacility = facility;
+          _isLoading = false;
+        });
+
+        await _updateMapWithRoute();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Route found: $_routeInfo'),
+              backgroundColor: Colors.green,
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+      } else {
+        setState(() {
+          _isLoading = false;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not find route to ${facility.name}')),
+          );
+        }
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      print('Error fetching route: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error fetching route: $e')));
+      }
+    }
+  }
+
+  Future<void> _updateMapWithRoute() async {
+    if (_mapController == null || _userPosition == null || _selectedFacility == null)
+      return;
+
+    try {
+      await _annotationManager?.deleteAll();
+      await _polylineManager?.deleteAll();
+
+      final userAnnotation = mapbox.CircleAnnotationOptions(
+        geometry: mapbox.Point(
+            coordinates: mapbox.Position(_userPosition!.longitude, _userPosition!.latitude)),
+        circleColor: Colors.blue.value,
+        circleRadius: 8.0,
+        circleStrokeColor: Colors.white.value,
+        circleStrokeWidth: 2.0,
+      );
+      await _annotationManager?.create(userAnnotation);
+
+      final facilityAnnotation = mapbox.CircleAnnotationOptions(
+        geometry: mapbox.Point(
+            coordinates: mapbox.Position(_selectedFacility!.lon, _selectedFacility!.lat)),
+        circleColor: Colors.red.value,
+        circleRadius: 12.0,
+        circleStrokeColor: Colors.white.value,
+        circleStrokeWidth: 3.0,
+      );
+      await _annotationManager?.create(facilityAnnotation);
+
+      if (_routePoints != null && _routePoints!.isNotEmpty) {
+        final coordinates =
+        _routePoints!.map((point) => mapbox.Position(point[0], point[1])).toList();
+        final lineString = mapbox.LineString(coordinates: coordinates);
+
+        final polylineAnnotation = mapbox.PolylineAnnotationOptions(
+          geometry: lineString,
+          lineColor: Colors.blue.value,
+          lineWidth: 5.0,
+          lineOpacity: 0.8,
+        );
+        await _polylineManager?.create(polylineAnnotation);
+      }
+
+      final bounds = _calculateBounds();
+      await _setCameraToBounds(bounds);
+    } catch (e) {
+      print('Error updating map: $e');
+    }
+  }
+
+  mapbox.CoordinateBounds _calculateBounds() {
+    double minLat = math.min(_userPosition!.latitude, _selectedFacility!.lat);
+    double maxLat = math.max(_userPosition!.latitude, _selectedFacility!.lat);
+    double minLon = math.min(_userPosition!.longitude, _selectedFacility!.lon);
+    double maxLon = math.max(_userPosition!.longitude, _selectedFacility!.lon);
+
+    double latPadding = (maxLat - minLat) * 0.3;
+    double lonPadding = (maxLon - minLon) * 0.3;
+
+    if (latPadding == 0) latPadding = 0.01;
+    if (lonPadding == 0) lonPadding = 0.01;
+
+    return mapbox.CoordinateBounds(
+      southwest: mapbox.Point(
+          coordinates: mapbox.Position(minLon - lonPadding, minLat - latPadding)),
+      northeast: mapbox.Point(
+          coordinates: mapbox.Position(maxLon + lonPadding, maxLat + latPadding)),
+      infiniteBounds: false,
+    );
+  }
+
+  Future<void> _setCameraToBounds(mapbox.CoordinateBounds bounds) async {
+    try {
+      final cameraOptions = mapbox.CameraOptions(
+        center: mapbox.Point(
+          coordinates: mapbox.Position(
+            (bounds.southwest.coordinates.lng + bounds.northeast.coordinates.lng) / 2,
+            (bounds.southwest.coordinates.lat + bounds.northeast.coordinates.lat) / 2,
+          ),
+        ),
+        zoom: 14.0,
+      );
+
+      final animationOptions = mapbox.MapAnimationOptions(
+        duration: 1500,
+      );
+
+      await _mapController?.easeTo(cameraOptions, animationOptions);
+    } catch (e) {
+      print('Error setting camera bounds: $e');
+    }
+  }
+
+  Widget _buildEmbeddedMap() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      height: _isMapExpanded ? 400.0 : 280.0,
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.15),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
-      body: const Center(
-        child: Text(
-          'Evacuation Center List Goes Here',
-          style: TextStyle(fontSize: 18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          children: [
+            Container(
+              width: double.infinity,
+              height: double.infinity,
+              child: mapbox.MapWidget(
+                key: const ValueKey('evacuation_map'),
+                styleUri: mapbox.MapboxStyles.MAPBOX_STREETS,
+                cameraOptions: mapbox.CameraOptions(
+                  center: mapbox.Point(
+                    coordinates: mapbox.Position(121.1028, 14.6507),
+                  ),
+                  zoom: 12.0,
+                ),
+                onMapCreated: (mapbox.MapboxMap controller) async {
+                  print('Map created - controller received');
+                  _mapController = controller;
+
+                  try {
+                    // Create annotation managers
+                    _annotationManager = await controller.annotations.createCircleAnnotationManager();
+                    _polylineManager = await controller.annotations.createPolylineAnnotationManager();
+
+                    print('Annotation managers created successfully');
+
+                    // Initialize with existing facilities if available
+                    if (_facilities != null && _facilities!.isNotEmpty) {
+                      await _initializeMapMarkers();
+                    }
+
+                  } catch (e) {
+                    print('Error creating annotation managers: $e');
+                  }
+                },
+              ),
+            ),
+
+            // Map title overlay
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Evacuation Map',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+
+            // Expand/collapse button
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Material(
+                color: Colors.black.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _isMapExpanded = !_isMapExpanded;
+                    });
+                    if (_isMapExpanded) {
+                      _animationController.forward();
+                    } else {
+                      _animationController.reverse();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(
+                      _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Location permission warning
+            if (_userPosition == null)
+              Positioned(
+                bottom: 8,
+                left: 8,
+                right: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.location_off, color: Colors.white, size: 16),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Location access needed for directions',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // Route information overlay
+            if (_selectedFacility != null && _userPosition != null)
+              Positioned(
+                bottom: 8,
+                left: 8,
+                right: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.85),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.red.withOpacity(0.3)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.emergency, color: Colors.red, size: 16),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Route to: ${_selectedFacility!.name}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Distance: ${_selectedFacility!.distance.toStringAsFixed(2)} km',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          if (_routeInfo != null)
+                            Text(
+                              _routeInfo!,
+                              style: const TextStyle(
+                                color: Colors.green,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildFacilityCard(Facility facility) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[850] : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: facility.type == 'evacuation' ? Border.all(color: Colors.red.withOpacity(0.3), width: 1) : null,
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black26 : Colors.grey.withOpacity(0.1),
+            blurRadius: 6,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              backgroundColor: isDark ? Colors.grey[800] : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Row(
+                children: [
+                  Icon(Icons.emergency_share, color: Colors.red),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      facility.name,
+                      style: TextStyle(color: isDark ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Distance: ${facility.distance.toStringAsFixed(2)} km away',
+                    style: TextStyle(
+                      color: isDark ? Colors.white70 : Colors.black87,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Address: ${facility.address ?? 'Address not available'}',
+                    style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
+                  ),
+                  SizedBox(height: 12),
+                  Container(
+                    padding: EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.people, color: Colors.red, size: 16),
+                        SizedBox(width: 8),
+                        Text(
+                          'Capacity: ${facility.capacity} people',
+                          style: TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'Close',
+                    style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+                  ),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _showDirectionsInMap(facility);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: Icon(Icons.directions, size: 18),
+                  label: Text('Get Directions'),
+                ),
+              ],
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.emergency_share,
+                  color: Colors.red,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      facility.name,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : Colors.black,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
+                        SizedBox(width: 4),
+                        Text(
+                          '${facility.distance.toStringAsFixed(2)} km away',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          ),
+                        ),
+                        Spacer(),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.red.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'EVACUATION',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showDirectionsInMap(facility),
+                        icon: _isLoading ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        ) : Icon(Icons.directions, size: 18),
+                        label: Text(_isLoading ? 'Loading...' : 'Get Directions'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: isDark ? Colors.black : Colors.grey[50],
+      appBar: AppBar(
+        title: const Text(
+          'Evacuation Centers',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        backgroundColor: const Color(0xFF4CAF50),
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.my_location, color: Colors.white),
+            onPressed: () async {
+              final position = await _getUserLocation();
+              if (position != null) {
+                setState(() {
+                  _userPosition = position;
+                });
+                _loadAllAreaEvacuationCenters();
+              }
+            },
+            tooltip: 'Get my location',
+          ),
+          IconButton(
+            icon: const Icon(Icons.emergency, color: Colors.white),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('Evacuation Centers Info'),
+                  content: Text('Showing the nearest 5 evacuation centers within 2km from the 5 major Marikina stations: Nangka, Tumana, Santo Niño, San Mateo, and Montalban.\n\nEnable location access for better results.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text('Got it'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: const Color(0xFF4CAF50),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFF4CAF50),
+                  const Color(0xFF388E3C),
+                ],
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Emergency Evacuation Centers',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Nearest 5 centers within 2km radius',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.9),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Column(
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _showDropdown = !_showDropdown;
+                          });
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.emergency_share,
+                                  color: Colors.red,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _selectedArea ?? 'All Evacuation Areas',
+                                    style: TextStyle(
+                                      color: Colors.black87,
+                                      fontWeight: FontWeight.w500,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  _showDropdown ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                                  color: Colors.black87,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_showDropdown)
+                        Container(
+                          margin: const EdgeInsets.only(top: 8),
+                          constraints: BoxConstraints(maxHeight: 200),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey[300]!, width: 1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.1),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedArea = null;
+                                    });
+                                    _loadAllAreaEvacuationCenters();
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      border: Border(bottom: BorderSide(
+                                          color: Colors.grey[300]!,
+                                          width: 0.5
+                                      )),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.all_inclusive,
+                                          color: Colors.blue,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            'All Areas',
+                                            style: TextStyle(
+                                              color: Colors.black87,
+                                              fontSize: 14,
+                                              fontWeight: _selectedArea == null ? FontWeight.w600 : FontWeight.normal,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                ..._mainAreas.map((area) {
+                                  final isLast = area == _mainAreas.last;
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedArea = area;
+                                      });
+                                      _loadEvacuationCentersForArea(area);
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        border: !isLast ? Border(bottom: BorderSide(
+                                            color: Colors.grey[300]!,
+                                            width: 0.5
+                                        )) : null,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.emergency,
+                                            color: Colors.red[600],
+                                            size: 16,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              '$area Station',
+                                              style: TextStyle(
+                                                color: Colors.black87,
+                                                fontSize: 14,
+                                                fontWeight: _selectedArea == area ? FontWeight.w600 : FontWeight.normal,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Container(
+              color: isDark ? Colors.black : Colors.grey[50],
+              child: Column(
+                children: [
+                  _buildEmbeddedMap(),
+                  Expanded(
+                    child: _buildFacilitiesList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFacilitiesList() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (_isLoading) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading evacuation centers...',
+              style: TextStyle(
+                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Searching within 2km radius',
+              style: TextStyle(
+                color: isDark ? Colors.grey[500] : Colors.grey[500],
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_facilities == null || _facilities!.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.emergency_share,
+              size: 64,
+              color: Colors.grey[400],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No evacuation centers found',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                color: isDark ? Colors.grey[400] : Colors.grey[600],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Try expanding the search area',
+              style: TextStyle(
+                fontSize: 14,
+                color: isDark ? Colors.grey[500] : Colors.grey[500],
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: _loadAllAreaEvacuationCenters,
+              icon: Icon(Icons.refresh),
+              label: Text('Refresh Search'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.emergency_share,
+                color: Colors.red,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Found ${_facilities!.length} evacuation centers',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : Colors.black87,
+                ),
+              ),
+              Spacer(),
+              if (_selectedArea != null)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _selectedArea!,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.only(bottom: 16),
+            itemCount: _facilities!.length,
+            itemBuilder: (context, index) {
+              return _buildFacilityCard(_facilities![index]);
+            },
+          ),
+        ),
+      ],
     );
   }
 }
