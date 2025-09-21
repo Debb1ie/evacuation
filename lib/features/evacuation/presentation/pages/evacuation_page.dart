@@ -699,6 +699,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                 height: double.infinity,
                 child: mapbox.MapWidget(
                   key: const ValueKey('evacuation_map'),
+                  resourceOptions: mapbox.ResourceOptions(accessToken: AppConstants.mapboxToken),
                   styleUri: 'mapbox://styles/mapbox/streets-v12',
                   cameraOptions: mapbox.CameraOptions(
                     center: mapbox.Point(
@@ -715,15 +716,42 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     try {
                       final controller = _mapController;
                       if (controller == null) return;
-
+    
                       _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
                       _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
-
+    
                       print('Annotation managers created successfully');
-
+    
                       _styleLoaded = true;
                       _annotationsReady = true;
-
+    
+                      // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
+                      try {
+                        final diagnosticCamera = mapbox.CameraOptions(
+                          center: mapbox.Point(coordinates: mapbox.Position(121.1028, 14.6507)),
+                          zoom: 13.5,
+                        );
+                        await controller.easeTo(diagnosticCamera, mapbox.MapAnimationOptions(duration: 700));
+                        print('Camera moved to diagnostic center (Marikina)');
+                      } catch (e) {
+                        print('Error moving camera for diagnostics: $e');
+                      }
+    
+                      // Diagnostic: add a temporary test marker (circle) at a known Marikina coordinate
+                      try {
+                        final testAnnotation = mapbox.CircleAnnotationOptions(
+                          geometry: mapbox.Point(coordinates: mapbox.Position(121.109245, 14.672857)),
+                          circleColor: Colors.blue.value,
+                          circleRadius: 14.0,
+                          circleStrokeColor: Colors.white.value,
+                          circleStrokeWidth: 3.0,
+                        );
+                        final created = await _annotationManager?.create(testAnnotation);
+                        print('Diagnostic test annotation created: $created');
+                      } catch (e) {
+                        print('Error creating diagnostic annotation: $e');
+                      }
+    
                       // Initialize with existing facilities if available
                       final evacuationProvider = context.read<EvacuationStateProvider>();
                       if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
