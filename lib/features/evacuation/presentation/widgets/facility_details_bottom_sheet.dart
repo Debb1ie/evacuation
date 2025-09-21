@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
+import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
+import 'package:marikina_flood_forecast/features/evacuation/presentation/utils/maps_directions.dart';
 import '../models/critical_facility.dart';
 
 class FacilityDetailsSheet {
@@ -67,7 +71,35 @@ class FacilityDetailsSheet {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: onDirectionsTap,
+                  onPressed: onDirectionsTap ?? () async {
+                    try {
+                      final evac = context.read<EvacuationStateProvider>();
+                      final stationName = evac.selectedStation;
+                      if (stationName == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Select a station first')),
+                        );
+                        return;
+                      }
+
+                      final stationProvider = context.read<StationProvider>();
+                      final station = stationProvider.stations.firstWhere(
+                        (s) => s.name == stationName,
+                        orElse: () => stationProvider.stations.first,
+                      );
+
+                      await MapsDirectionsLauncher.open(
+                        originLat: station.latitude,
+                        originLon: station.longitude,
+                        destLat: facility.lat,
+                        destLon: facility.lon,
+                      );
+                    } catch (e) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Unable to open directions: $e')),
+                      );
+                    }
+                  },
                   icon: const Icon(Icons.directions),
                   label: const Text("Get Directions"),
                   style: ElevatedButton.styleFrom(
