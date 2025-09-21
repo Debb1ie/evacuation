@@ -74,6 +74,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.PointAnnotationManager? _pointAnnotationManager;
   bool _annotationsReady = false;
   bool _styleLoaded = false;
+  bool _mapClickListenerAdded = false;
 
   // Text label management
   final Map<String, mapbox.PointAnnotation> _facilityTextLabels = {}; // Maps facility name to text annotation
@@ -459,7 +460,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       // Create a point annotation with text for the facility name
       final textOptions = mapbox.PointAnnotationOptions(
         geometry: mapbox.Point(
-          coordinates: mapbox.Position(facility.lon, facility.lat + 0.001), // Slightly above the marker
+          coordinates: mapbox.Position(facility.lon, facility.lat + 0.0003), // Slightly above the marker (closer)
         ),
         textField: facility.name,
         textColor: Colors.black.value,
@@ -579,6 +580,42 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     
                       _styleLoaded = true;
                       _annotationsReady = true;
+
+                      // Register a map click handler to detect the nearest facility marker by pixel distance
+                      if (!_mapClickListenerAdded) {
+                        _mapController?.addOnMapClickListener((mapbox.ScreenCoordinate screen) async {
+                          try {
+                            final evac = context.read<EvacuationStateProvider>();
+                            final facilities = evac.facilities;
+                            if (facilities == null || facilities.isEmpty) return;
+
+                            double best = double.infinity;
+                            Facility? bestFacility;
+
+                            // Find the nearest facility to the tapped pixel
+                            for (final f in facilities) {
+                              final px = await _mapController!.pixelForCoordinate(
+                                mapbox.Point(coordinates: mapbox.Position(f.lon, f.lat)),
+                              );
+                              final dx = px.x - screen.x;
+                              final dy = px.y - screen.y;
+                              final dist = math.sqrt(dx * dx + dy * dy);
+                              if (dist < best) {
+                                best = dist;
+                                bestFacility = f;
+                              }
+                            }
+
+                            // If within 32px, consider it a tap on the marker
+                            if (bestFacility != null && best < 32.0) {
+                              await _onFacilityMarkerTapped(bestFacility);
+                            }
+                          } catch (e) {
+                            print('Error in map click handler: $e');
+                          }
+                        });
+                        _mapClickListenerAdded = true;
+                      }
     
                       // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
                       try {
