@@ -61,6 +61,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   mapbox.MapboxMap? _mapController;
   mapbox.CircleAnnotationManager? _annotationManager;
   mapbox.PolylineAnnotationManager? _polylineManager;
+  bool _annotationsReady = false;
 
   late AnimationController _animationController;
   late Animation<double> _mapHeightAnimation;
@@ -302,6 +303,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       if (_mapController != null && facilitiesWithStation.isNotEmpty) {
         await _initializeMapMarkers();
       }
+
+      evacuationProvider.setLoading(false);
     } catch (e) {
       evacuationProvider.setLoading(false);
       if (mounted) {
@@ -313,7 +316,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _initializeMapMarkers() async {
-    if (_mapController == null) return;
+    if (_mapController == null || _annotationManager == null || _polylineManager == null || !_mapboxReady || !_annotationsReady) return;
 
     try {
       // Clear existing annotations
@@ -560,7 +563,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
   }
 
   Future<void> _updateMapWithRoute() async {
-    if (_mapController == null || _userPosition == null || _selectedFacility == null) {
+    if (_mapController == null || _userPosition == null || _selectedFacility == null || _annotationManager == null || _polylineManager == null) {
       return;
     }
 
@@ -695,10 +698,14 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
                       print('Annotation managers created successfully');
 
+                      _annotationsReady = true;
+
                       // Initialize with existing facilities if available
                       final evacuationProvider = context.read<EvacuationStateProvider>();
                       if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
-                        await _initializeMapMarkers();
+                        WidgetsBinding.instance.addPostFrameCallback((_) async {
+                          await _initializeMapMarkers();
+                        });
                       }
                     } catch (e) {
                       print('Error creating annotation managers: $e');
@@ -1194,16 +1201,22 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
           IconButton(
             icon: const Icon(Icons.list, color: Colors.white),
             onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => FacilitiesListPage(
-                    facilities: context.read<EvacuationStateProvider>().facilities,
-                    selectedArea: context.read<EvacuationStateProvider>().selectedStation,
-                    isLoading: context.read<EvacuationStateProvider>().isLoading,
+              final evac = context.read<EvacuationStateProvider>();
+              final snapshotFacilities = evac.facilities;
+              final snapshotStation = evac.selectedStation;
+              final snapshotLoading = evac.isLoading;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => FacilitiesListPage(
+                      facilities: snapshotFacilities,
+                      selectedArea: snapshotStation,
+                      isLoading: snapshotLoading,
+                    ),
                   ),
-                ),
-              );
+                );
+              });
             },
             tooltip: 'View Full Facilities List',
           ),
@@ -1315,8 +1328,10 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                                           }).toList(),
                                           onChanged: (String? newValue) {
                                             if (newValue != null) {
-                                              evacuationProvider.setSelectedStation(newValue);
-                                              _loadEvacuationCentersForArea(newValue);
+                                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                context.read<EvacuationStateProvider>().setSelectedStation(newValue);
+                                                _loadEvacuationCentersForArea(newValue);
+                                              });
                                             }
                                           },
                                         );
