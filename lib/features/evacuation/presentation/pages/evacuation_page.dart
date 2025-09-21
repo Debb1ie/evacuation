@@ -585,8 +585,8 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                      // Register CircleAnnotation tap handling using tapEvents callback
-                      _annotationManager?.tapEvents((mapbox.CircleAnnotation ann) {
+                      # Register CircleAnnotation tap handling using tapEvents callback
+                      _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
                         final facility = _circleIdToFacility[ann.id];
                         if (facility != null) {
                           // ignore: discarded_futures
