@@ -699,7 +699,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                 height: double.infinity,
                 child: mapbox.MapWidget(
                   key: const ValueKey('evacuation_map'),
-                  resourceOptions: mapbox.ResourceOptions(accessToken: AppConstants.mapboxToken),
+                  // ResourceOptions is not available on this plugin version; token is set via MapboxInitializationService.ensureInitialized()
                   styleUri: 'mapbox://styles/mapbox/streets-v12',
                   cameraOptions: mapbox.CameraOptions(
                     center: mapbox.Point(
