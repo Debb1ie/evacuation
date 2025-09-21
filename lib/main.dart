@@ -12,6 +12,7 @@ import 'package:marikina_flood_forecast/features/profile/application/settings_vi
 import 'package:marikina_flood_forecast/features/notification/application/notification_service.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_manager.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_scheduler_service.dart';
+import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/water_api_client.dart';
@@ -76,6 +77,8 @@ void main() async {
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
         ChangeNotifierProvider.value(value: notificationScheduler),
+        // Evacuation state provider
+        ChangeNotifierProvider(create: (_) => EvacuationStateProvider()),
       ],
       child: const MyApp(),
     ),

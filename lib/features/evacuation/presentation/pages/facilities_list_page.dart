@@ -4,6 +4,7 @@ import '../models/critical_facility.dart';
 import '../services/noah_facility_service.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
+import 'evacuation_page.dart';
 
 class FacilitiesListPage extends StatefulWidget {
   final List<Facility>? facilities;
@@ -22,43 +23,21 @@ class FacilitiesListPage extends StatefulWidget {
 }
 
 class _FacilitiesListPageState extends State<FacilitiesListPage> {
-  List<Facility>? _facilities;
-  bool _isLoading = false;
-  String? _selectedArea;
-
   @override
   void initState() {
     super.initState();
-    _facilities = widget.facilities;
-    _isLoading = widget.isLoading;
-    _selectedArea = widget.selectedArea;
-  }
-
-  @override
-  void didUpdateWidget(FacilitiesListPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.facilities != oldWidget.facilities) {
-      setState(() {
-        _facilities = widget.facilities;
-      });
-    }
-    if (widget.isLoading != oldWidget.isLoading) {
-      setState(() {
-        _isLoading = widget.isLoading;
-      });
-    }
-    if (widget.selectedArea != oldWidget.selectedArea) {
-      setState(() {
-        _selectedArea = widget.selectedArea;
-      });
+    // Initialize with widget values if provided
+    if (widget.facilities != null || widget.selectedArea != null || widget.isLoading) {
+      final evacuationProvider = context.read<EvacuationStateProvider>();
+      evacuationProvider.updateFacilitiesAndStation(widget.facilities, widget.selectedArea);
+      evacuationProvider.setLoading(widget.isLoading);
     }
   }
 
   Future<void> _loadEvacuationCentersForArea(String area) async {
-    setState(() {
-      _isLoading = true;
-      _facilities = null;
-    });
+    final evacuationProvider = context.read<EvacuationStateProvider>();
+    evacuationProvider.setLoading(true);
+    evacuationProvider.setFacilities(null);
 
     final stationProvider = context.read<StationProvider>();
     final station = stationProvider.stations.firstWhere(
@@ -86,15 +65,9 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
           )
       ).toList();
 
-      setState(() {
-        _facilities = facilitiesWithStation;
-        _isLoading = false;
-        _selectedArea = area;
-      });
+      evacuationProvider.updateFacilitiesAndStation(facilitiesWithStation, area);
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
+      evacuationProvider.setLoading(false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error loading critical facilities: $e')),
@@ -455,13 +428,45 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: Text(
-                                    _selectedArea ?? 'Select a Station',
-                                    style: TextStyle(
-                                      color: _selectedArea == null ? Colors.grey[600] : Colors.black87,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 14,
-                                    ),
+                                  child: Consumer<EvacuationStateProvider>(
+                                    builder: (context, evacuationProvider, child) {
+                                      return DropdownButton<String>(
+                                        value: evacuationProvider.selectedStation,
+                                        hint: Text(
+                                          'Select a Station',
+                                          style: TextStyle(
+                                            color: Colors.grey[600],
+                                            fontWeight: FontWeight.w500,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        isExpanded: true,
+                                        underline: Container(),
+                                        icon: Icon(
+                                          Icons.keyboard_arrow_down,
+                                          color: Colors.black87,
+                                        ),
+                                        items: context.read<StationProvider>().stations.map((Station station) {
+                                          return DropdownMenuItem<String>(
+                                            value: station.name,
+                                            child: Text(
+                                              '${station.name} Station',
+                                              style: TextStyle(
+                                                color: Colors.black87,
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                        onChanged: (String? newValue) {
+                                          if (newValue != null) {
+                                            evacuationProvider.setSelectedStation(newValue);
+                                            _loadEvacuationCentersForArea(newValue);
+                                          }
+                                        },
+                                      );
+                                    },
                                   ),
                                 ),
                                 Icon(
@@ -491,136 +496,140 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
   }
 
   Widget _buildFacilitiesList() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Consumer<EvacuationStateProvider>(
+      builder: (context, evacuationProvider, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (_isLoading) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+        if (evacuationProvider.isLoading) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Loading critical facilities...',
+                  style: TextStyle(
+                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Searching within 2km from ${evacuationProvider.selectedStation ?? "selected station"}',
+                  style: TextStyle(
+                    color: isDark ? Colors.grey[500] : Colors.grey[500],
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading critical facilities...',
-              style: TextStyle(
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
-                fontSize: 16,
+          );
+        }
+
+        if (evacuationProvider.facilities == null || evacuationProvider.facilities!.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.emergency_share,
+                    size: 64,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No critical facilities found',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try selecting a different station',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isDark ? Colors.grey[500] : Colors.grey[500],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      if (evacuationProvider.selectedStation != null) {
+                        _loadEvacuationCentersForArea(evacuationProvider.selectedStation!);
+                      }
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Refresh Search'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Searching within 2km from ${_selectedArea ?? "selected station"}',
-              style: TextStyle(
-                color: isDark ? Colors.grey[500] : Colors.grey[500],
-                fontSize: 14,
+          );
+        }
+
+        return Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.emergency_share,
+                    color: Colors.red,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Found ${evacuationProvider.facilities!.length} critical facilities',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                  Spacer(),
+                  if (evacuationProvider.selectedStation != null)
+                    Container(
+                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        evacuationProvider.selectedStation!,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.only(bottom: 16),
+                itemCount: evacuationProvider.facilities!.length,
+                itemBuilder: (context, index) {
+                  return _buildFacilityCard(evacuationProvider.facilities![index]);
+                },
               ),
             ),
           ],
-        ),
-      );
-    }
-
-    if (_facilities == null || _facilities!.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.emergency_share,
-                size: 64,
-                color: Colors.grey[400],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No critical facilities found',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Try selecting a different station',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? Colors.grey[500] : Colors.grey[500],
-                ),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  if (_selectedArea != null) {
-                    _loadEvacuationCentersForArea(_selectedArea!);
-                  }
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('Refresh Search'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.emergency_share,
-                color: Colors.red,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Found ${_facilities!.length} critical facilities',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
-              ),
-              Spacer(),
-              if (_selectedArea != null)
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _selectedArea!,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 16),
-            itemCount: _facilities!.length,
-            itemBuilder: (context, index) {
-              return _buildFacilityCard(_facilities![index]);
-            },
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
