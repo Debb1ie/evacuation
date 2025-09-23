@@ -129,7 +129,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     super.dispose();
   }
 
-
+  // -------------------------
+  // Data loading methods
+  // -------------------------
   Future<void> _loadAllAreaEvacuationCenters() async {
     final evacuationProvider = context.read<EvacuationStateProvider>();
     evacuationProvider.setLoading(true);
@@ -138,23 +140,15 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     final List<Facility> allFacilities = [];
 
     try {
-      // Always search from station centers for evacuation facilities (Marikina-specific)
-      // This ensures we always use Philippine coordinates regardless of user location
       final stationProvider = context.read<StationProvider>();
-      print('🔍 DEBUG: Loading evacuation centers from ${stationProvider.stations.length} stations');
-
       for (Station station in stationProvider.stations) {
         try {
-          print('🔍 DEBUG: Searching facilities near ${station.name} Station (${station.latitude}, ${station.longitude})');
-
           final facilities = await NoahFacilityService.getCriticalFacilities(
             lat: station.latitude,
             lon: station.longitude,
             radiusMeters: 2000,
             limit: 25,
           );
-
-          print('🔍 DEBUG: Found ${facilities.length} facilities near ${station.name} Station');
 
           final facilitiesWithStation = facilities.map((facility) =>
               Facility(
@@ -170,7 +164,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
           allFacilities.addAll(facilitiesWithStation);
         } catch (e) {
-          print('Error loading critical facilities for ${station.name}: $e');
+          debugPrint('Error loading critical facilities for ${station.name}: $e');
         }
       }
 
@@ -184,7 +178,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       evacuationProvider.setFacilities(limitedFacilities);
       evacuationProvider.setLoading(false);
 
-      print('Loaded ${limitedFacilities.length} evacuation centers');
+      debugPrint('Loaded ${limitedFacilities.length} evacuation centers');
 
       // Initialize map with evacuation centers after loading
       if (_mapController != null && limitedFacilities.isNotEmpty) {
@@ -210,7 +204,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
     final stationProvider = context.read<StationProvider>();
     final station = stationProvider.stations.firstWhere(
-      (s) => s.name == area,
+          (s) => s.name == area,
       orElse: () => stationProvider.stations.first,
     );
 
@@ -254,8 +248,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     }
   }
 
+  // -------------------------
+  // Map helpers
+  // -------------------------
   Future<void> _initializeMapMarkers() async {
-    if (_mapController == null || _annotationManager == null || _polylineManager == null || !_mapboxReady || !_annotationsReady || !_styleLoaded) return;
+    if (_mapController == null || _annotationManager == null || _polylineManager == null || _pointAnnotationManager == null || !_mapboxReady || !_annotationsReady || !_styleLoaded) return;
 
     try {
       // Clear existing annotations
@@ -273,7 +270,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       if (evacuationProvider.selectedStation != null) {
         final stationProvider = context.read<StationProvider>();
         final selectedStation = stationProvider.stations.firstWhere(
-          (s) => s.name == evacuationProvider.selectedStation,
+              (s) => s.name == evacuationProvider.selectedStation,
           orElse: () => stationProvider.stations.first,
         );
 
@@ -318,7 +315,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       // Adjust camera to show all markers
       await _adjustCameraToShowAllMarkers();
     } catch (e) {
-      print('Error initializing map markers: $e');
+      debugPrint('Error initializing map markers: $e');
     }
   }
 
@@ -374,9 +371,10 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       );
 
       final animationOptions = mapbox.MapAnimationOptions(duration: 1000);
+      // use easeTo which accepts (cameraOptions, animationOptions)
       await _mapController?.easeTo(cameraOptions, animationOptions);
     } catch (e) {
-      print('Error adjusting camera: $e');
+      debugPrint('Error adjusting camera: $e');
     }
   }
 
@@ -464,7 +462,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       // Create a point annotation with text for the facility name
       final textOptions = mapbox.PointAnnotationOptions(
         geometry: mapbox.Point(
-          coordinates: mapbox.Position(facility.lon, facility.lat + 0.0003), // Slightly above the marker (closer)
+          coordinates: mapbox.Position(facility.lon, facility.lat + 0.0003), // Slightly above the marker
         ),
         textField: facility.name,
         textColor: Colors.black.toARGB32(),
@@ -482,7 +480,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         _facilityTextLabels[facility.name] = created;
       }
     } catch (e) {
-      print('Error creating text label for facility ${facility.name}: $e');
+      debugPrint('Error creating text label for facility ${facility.name}: $e');
     }
   }
 
@@ -503,7 +501,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         _currentlyVisibleLabel = labelAnnotation;
       }
     } catch (e) {
-      print('Error handling facility marker tap: $e');
+      debugPrint('Error handling facility marker tap: $e');
     }
   }
 
@@ -513,23 +511,23 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
 
     try {
       // For now, we'll show the first facility's label when map is loaded
-      // In a more sophisticated implementation, you'd query which annotation was tapped
       final evacuationProvider = context.read<EvacuationStateProvider>();
       final facilities = evacuationProvider.facilities;
 
       if (facilities != null && facilities.isNotEmpty) {
-        print('Showing label for facility: ${facilities.first.name}');
+        debugPrint('Showing label for facility: ${facilities.first.name}');
         _onFacilityMarkerTapped(facilities.first);
       }
     } catch (e) {
-      print('Error setting up map tap handling: $e');
+      debugPrint('Error setting up map tap handling: $e');
     }
   }
 
-
-
-
+  // -------------------------
+  // UI pieces
+  // -------------------------
   Widget _buildEmbeddedMap() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       height: 280.0,
@@ -538,9 +536,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
+            color: Colors.black.withOpacity(0.15),
             blurRadius: 12,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -550,12 +548,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         child: Stack(
           children: [
             if (_mapboxReady)
-              Container(
-                width: double.infinity,
-                height: double.infinity,
+              SizedBox.expand(
                 child: mapbox.MapWidget(
                   key: const ValueKey('evacuation_map'),
-                  // ResourceOptions is not available on this plugin version; token is set via MapboxInitializationService.ensureInitialized()
                   styleUri: 'mapbox://styles/mapbox/streets-v12',
                   cameraOptions: mapbox.CameraOptions(
                     center: mapbox.Point(
@@ -564,36 +559,35 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     zoom: 12.0,
                   ),
                   onMapCreated: (mapbox.MapboxMap controller) async {
-                    print('Map created - controller received');
+                    debugPrint('Map created - controller received');
                     _mapController = controller;
-
-                    // Add tap gesture handling for markers
+                    // We create annotation managers after style loaded where possible.
                     await _setupMapTapHandling();
                   },
                   onStyleLoadedListener: (mapbox.StyleLoadedEventData event) async {
-                    print('Mapbox style loaded');
+                    debugPrint('Mapbox style loaded');
                     try {
                       final controller = _mapController;
                       if (controller == null) return;
-    
+
                       _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
                       _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
                       _pointAnnotationManager ??= await controller.annotations.createPointAnnotationManager();
-    
-                      print('Annotation managers created successfully');
-    
+
+                      debugPrint('Annotation managers created successfully');
+
                       _styleLoaded = true;
                       _annotationsReady = true;
 
-                       // Register CircleAnnotation tap handling using tapEvents callback
-                       _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
-                         final facility = _circleIdToFacility[ann.id];
-                         if (facility != null) {
-                           // ignore: discarded_futures
-                           _onFacilityMarkerTapped(facility);
-                         }
-                       });
-    
+                      // Register CircleAnnotation tap handling using tapEvents callback
+                      _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
+                        final facility = _circleIdToFacility[ann.id];
+                        if (facility != null) {
+                          // ignore: discarded_futures
+                          _onFacilityMarkerTapped(facility);
+                        }
+                      });
+
                       // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
                       try {
                         final diagnosticCamera = mapbox.CameraOptions(
@@ -601,11 +595,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           zoom: 13.5,
                         );
                         await controller.easeTo(diagnosticCamera, mapbox.MapAnimationOptions(duration: 700));
-                        print('Camera moved to diagnostic center (Marikina)');
+                        debugPrint('Camera moved to diagnostic center (Marikina)');
                       } catch (e) {
-                        print('Error moving camera for diagnostics: $e');
+                        debugPrint('Error moving camera for diagnostics: $e');
                       }
-    
+
                       // Diagnostic: add a temporary test marker (circle) at a known Marikina coordinate
                       try {
                         final testAnnotation = mapbox.CircleAnnotationOptions(
@@ -616,11 +610,11 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           circleStrokeWidth: 3.0,
                         );
                         final created = await _annotationManager?.create(testAnnotation);
-                        print('Diagnostic test annotation created: $created');
+                        debugPrint('Diagnostic test annotation created: $created');
                       } catch (e) {
-                        print('Error creating diagnostic annotation: $e');
+                        debugPrint('Error creating diagnostic annotation: $e');
                       }
-    
+
                       // Initialize with existing facilities if available
                       final evacuationProvider = context.read<EvacuationStateProvider>();
                       if (evacuationProvider.facilities != null && evacuationProvider.facilities!.isNotEmpty) {
@@ -629,7 +623,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                         });
                       }
                     } catch (e) {
-                      print('Error after style loaded: $e');
+                      debugPrint('Error after style loaded: $e');
                     }
                   },
                 ),
@@ -649,25 +643,21 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               top: 8,
               left: 8,
               child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.7),
+                  color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.7),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   'Evacuation Map',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: isDark ? Colors.white : Colors.white,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ),
-
-            // Removed expand/collapse button to keep map height fixed and avoid layout overflows
-
-
           ],
         ),
       ),
@@ -763,16 +753,16 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       color: isDark ? Colors.white : Colors.black87,
                     ),
                   ),
-                  Spacer(),
+                  const Spacer(),
                   Container(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.red,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       evacuationProvider.selectedStation ?? 'Unknown',
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -805,12 +795,12 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[850] : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: _getMarkerColorForFacilityType(facility.type).withOpacity(0.3), width: 1),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black26 : Colors.grey.withValues(alpha: 0.1),
+            color: isDark ? Colors.black26 : Colors.grey.withOpacity(0.1),
             blurRadius: 6,
-            offset: Offset(0, 3),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -824,7 +814,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               title: Row(
                 children: [
                   Icon(_getIconForFacilityType(facility.type), color: _getMarkerColorForFacilityType(facility.type)),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       facility.name,
@@ -844,25 +834,25 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  SizedBox(height: 12),
+                  const SizedBox(height: 12),
                   Text(
                     'Address: ${facility.address ?? 'Address not available'}',
                     style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
                   ),
-                  SizedBox(height: 12),
+                  const SizedBox(height: 12),
                   Container(
-                    padding: EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.1),
+                      color: Colors.red.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.people, color: Colors.red, size: 16),
-                        SizedBox(width: 8),
+                        const Icon(Icons.people, color: Colors.red, size: 16),
+                        const SizedBox(width: 8),
                         Text(
                           'Capacity: ${facility.capacity} people',
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: Colors.red,
                             fontWeight: FontWeight.w500,
                           ),
@@ -892,7 +882,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
+                  color: Colors.red.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -921,7 +911,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     Row(
                       children: [
                         Icon(Icons.location_on, size: 14, color: Colors.grey[600]),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             '${facility.distance.toStringAsFixed(2)} km away',
@@ -933,12 +923,12 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Spacer(),
+                        const Spacer(),
                         Container(
-                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          constraints: BoxConstraints(maxWidth: 80),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          constraints: const BoxConstraints(maxWidth: 80),
                           decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
+                            color: Colors.red.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -983,7 +973,87 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
     }
   }
 
+  Widget _buildDropdown() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[900] : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(Icons.emergency_share, color: Colors.red, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Consumer<EvacuationStateProvider>(
+                builder: (context, evacuationProvider, _) {
+                  return Consumer<StationProvider>(
+                    builder: (context, stationProvider, _) {
+                      return DropdownButton<String>(
+                        dropdownColor: isDark ? Colors.grey[850] : Colors.white,
+                        value: evacuationProvider.selectedStation,
+                        hint: Text(
+                          'Select a Station',
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : Colors.grey[600],
+                            fontWeight: FontWeight.w500,
+                            fontSize: 14,
+                          ),
+                        ),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
+                        items: stationProvider.stations.map((Station station) {
+                          return DropdownMenuItem<String>(
+                            value: station.name,
+                            child: Text(
+                              '${station.name} Station',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (String? newValue) {
+                          if (newValue != null) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              context.read<EvacuationStateProvider>().setSelectedStation(newValue);
+                              _loadEvacuationCentersForArea(newValue);
+                            });
+                          }
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
+  // -------------------------
+  // Build
+  // -------------------------
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1030,14 +1100,13 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
         children: [
           Container(
             width: double.infinity,
-            decoration: BoxDecoration(
-              color: const Color(0xFF4CAF50),
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xFF4CAF50),
-                  const Color(0xFF388E3C),
+                  Color(0xFF4CAF50),
+                  Color(0xFF388E3C),
                 ],
               ),
             ),
@@ -1049,7 +1118,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Emergency Critical Facilities',
                         style: TextStyle(
                           color: Colors.white,
@@ -1061,7 +1130,7 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                       Text(
                         'Nearest 5 centers within 2km from selected station',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
+                          color: Colors.white.withOpacity(0.9),
                           fontSize: 14,
                           fontWeight: FontWeight.w400,
                         ),
@@ -1069,87 +1138,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                     ],
                   ),
                 ),
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Column(
-                    children: [
-                      // Station Selection Dropdown
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.emergency_share,
-                                color: Colors.red,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Consumer<EvacuationStateProvider>(
-                                  builder: (context, evacuationProvider, child) {
-                                    return Consumer<StationProvider>(
-                                      builder: (context, stationProvider, child) {
-                                        return DropdownButton<String>(
-                                          value: evacuationProvider.selectedStation,
-                                          hint: Text(
-                                            'Select a Station',
-                                            style: TextStyle(
-                                              color: Colors.grey[600],
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          isExpanded: true,
-                                          underline: Container(),
-                                          icon: Icon(
-                                            Icons.keyboard_arrow_down,
-                                            color: Colors.black87,
-                                          ),
-                                          items: stationProvider.stations.map((Station station) {
-                                            return DropdownMenuItem<String>(
-                                              value: station.name,
-                                              child: Text(
-                                                '${station.name} Station',
-                                                style: TextStyle(
-                                                  color: Colors.black87,
-                                                  fontWeight: FontWeight.w500,
-                                                  fontSize: 14,
-                                                ),
-                                              ),
-                                            );
-                                          }).toList(),
-                                          onChanged: (String? newValue) {
-                                            if (newValue != null) {
-                                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                context.read<EvacuationStateProvider>().setSelectedStation(newValue);
-                                                _loadEvacuationCentersForArea(newValue);
-                                              });
-                                            }
-                                          },
-                                        );
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: _buildDropdown(),
                 ),
               ],
             ),
@@ -1172,9 +1163,9 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
+                              color: Colors.black.withOpacity(0.1),
                               blurRadius: 8,
-                              offset: Offset(0, 2),
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
@@ -1189,5 +1180,4 @@ class _EvacuationPageState extends State<EvacuationPage> with TickerProviderStat
       ),
     );
   }
-
 }

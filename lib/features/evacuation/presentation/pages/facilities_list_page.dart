@@ -50,7 +50,7 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
 
     final stationProvider = context.read<StationProvider>();
     final station = stationProvider.stations.firstWhere(
-      (s) => s.name == area,
+          (s) => s.name == area,
       orElse: () => stationProvider.stations.first,
     );
 
@@ -184,7 +184,7 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
 
                       final stationProvider = context.read<StationProvider>();
                       final station = stationProvider.stations.firstWhere(
-                        (s) => s.name == stationName,
+                            (s) => s.name == stationName,
                         orElse: () => stationProvider.stations.first,
                       );
 
@@ -211,7 +211,7 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(15),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -329,6 +329,85 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
     }
   }
 
+  Widget _buildDropdown() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey[900] : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(Icons.emergency_share, color: Colors.red, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Consumer<EvacuationStateProvider>(
+                builder: (context, evacuationProvider, _) {
+                  return Consumer<StationProvider>(
+                    builder: (context, stationProvider, _) {
+                      return DropdownButton<String>(
+                        dropdownColor: isDark ? Colors.grey[850] : Colors.white,
+                        value: evacuationProvider.selectedStation,
+                        hint: Text(
+                          'Select a Station',
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : Colors.grey[600],
+                            fontWeight: FontWeight.w500,
+                            fontSize: 14,
+                          ),
+                        ),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
+                        items: stationProvider.stations.map((Station station) {
+                          return DropdownMenuItem<String>(
+                            value: station.name,
+                            child: Text(
+                              '${station.name} Station',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (String? newValue) {
+                          if (newValue != null) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              context.read<EvacuationStateProvider>().setSelectedStation(newValue);
+                              _loadEvacuationCentersForArea(newValue);
+                            });
+                          }
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -399,119 +478,9 @@ class _FacilitiesListPageState extends State<FacilitiesListPage> {
                     ],
                   ),
                 ),
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Column(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          // Show station selection dialog
-                          showDialog(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text('Select Station'),
-                              content: Container(
-                                width: double.maxFinite,
-                                constraints: BoxConstraints(maxHeight: 300),
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: context.read<StationProvider>().stations.length,
-                                  itemBuilder: (context, index) {
-                                    final station = context.read<StationProvider>().stations[index];
-                                    return ListTile(
-                                      leading: Icon(Icons.emergency, color: Colors.red),
-                                      title: Text('${station.name} Station'),
-                                      onTap: () {
-                                        Navigator.pop(context);
-                                        _loadEvacuationCentersForArea(station.name);
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text('Cancel'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.emergency_share,
-                                  color: Colors.red,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Consumer<EvacuationStateProvider>(
-                                    builder: (context, evacuationProvider, child) {
-                                      return DropdownButton<String>(
-                                        value: evacuationProvider.selectedStation,
-                                        hint: Text(
-                                          'Select a Station',
-                                          style: TextStyle(
-                                            color: Colors.grey[600],
-                                            fontWeight: FontWeight.w500,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        isExpanded: true,
-                                        underline: Container(),
-                                        icon: Icon(
-                                          Icons.keyboard_arrow_down,
-                                          color: Colors.black87,
-                                        ),
-                                        items: context.read<StationProvider>().stations.map((Station station) {
-                                          return DropdownMenuItem<String>(
-                                            value: station.name,
-                                            child: Text(
-                                              '${station.name} Station',
-                                              style: TextStyle(
-                                                color: Colors.black87,
-                                                fontWeight: FontWeight.w500,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                          );
-                                        }).toList(),
-                                        onChanged: (String? newValue) {
-                                          if (newValue != null) {
-                                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                                              final evac = context.read<EvacuationStateProvider>();
-                                              evac.setSelectedStation(newValue);
-                                              _loadEvacuationCentersForArea(newValue);
-                                            });
-                                          }
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: _buildDropdown(),
                 ),
               ],
             ),
