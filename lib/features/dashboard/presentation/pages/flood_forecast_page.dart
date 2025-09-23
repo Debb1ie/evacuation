@@ -580,6 +580,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
   void _showInfoDialog(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
+    final stationProvider = Provider.of<StationProvider>(context, listen: false);
+    final selectedStation = stationProvider.selectedStation;
+
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -616,7 +619,7 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Alert Levels',
+                  'Alert Levels for ${selectedStation.name}',
                   style: GoogleFonts.poppins(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -625,13 +628,29 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                 ),
                 const SizedBox(height: 8),
                 _buildAlertLevelInfo(
-                    'Normal', Colors.green, '0-12 meters', isDarkMode),
+                  'Normal',
+                  const Color(0xFF4CAF50),
+                  '< ${selectedStation.baselineWaterLevel.toStringAsFixed(2)} m',
+                  isDarkMode,
+                ),
                 _buildAlertLevelInfo(
-                    'Advisory', Colors.orange, '12-15 meters', isDarkMode),
+                  'Level 1 - Alert',
+                  const Color(0xFFFFC107),
+                  '${selectedStation.alertLevel.toStringAsFixed(2)} m',
+                  isDarkMode,
+                ),
                 _buildAlertLevelInfo(
-                    'Warning', Colors.red, '15-18 meters', isDarkMode),
-                _buildAlertLevelInfo('Critical', Colors.red[900]!,
-                    'Above 18 meters', isDarkMode),
+                  'Level 2 - Alarm',
+                  const Color(0xFFFF9800),
+                  '${selectedStation.alarmLevel.toStringAsFixed(2)} m',
+                  isDarkMode,
+                ),
+                _buildAlertLevelInfo(
+                  'Level 3 - Critical',
+                  const Color(0xFFD32F2F),
+                  '${selectedStation.criticalLevel.toStringAsFixed(2)} m',
+                  isDarkMode,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'How to Use',
@@ -643,7 +662,7 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '• Tap any forecast card to see detailed prediction methodology\\n• Pull down to refresh the latest data\\n• Monitor trends using the mini charts\\n• Set up notifications for alert changes',
+                  '• Tap any forecast card to see detailed prediction methodology\n• Pull down to refresh the latest data\n• Monitor trends using the mini charts\n• Set up notifications for alert changes',
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     color: isDarkMode ? Colors.grey[300] : Colors.grey[700],

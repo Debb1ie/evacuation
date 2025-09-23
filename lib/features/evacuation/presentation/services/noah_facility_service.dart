@@ -22,71 +22,95 @@ class NoahFacilityService {
     double radiusMeters = 2000, // 2km default
     int limit = 25,
     String? tilesets,
+    int maxRetries = 3,
   }) async {
     _logger.i('🏥 Fetching critical facilities near: $lat, $lon (radius: ${radiusMeters/1000}km)');
 
-    try {
-      final tilesetString = tilesets ?? _defaultTilesets;
-      final url = Uri.parse(
-        '$_baseUrl$_tileQueryEndpoint/$tilesetString/tilequery/$lon,$lat.json'
-            '?access_token=${AppConstants.mapboxToken}'
-            '&radius=$radiusMeters'
-            '&limit=$limit',
-      );
+    for (int attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        final tilesetString = tilesets ?? _defaultTilesets;
+        final url = Uri.parse(
+          '$_baseUrl$_tileQueryEndpoint/$tilesetString/tilequery/$lon,$lat.json'
+              '?access_token=${AppConstants.mapboxToken}'
+              '&radius=$radiusMeters'
+              '&limit=$limit',
+        );
 
-      _logger.d('🌐 Tilequery API Request: $url');
-      final response = await http.get(url);
+        _logger.d('🌐 Tilequery API Request (Attempt $attempt): $url');
+        
+        final response = await http.get(url).timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            throw Exception('Request timeout after 10 seconds');
+          },
+        );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final features = data['features'] as List<dynamic>? ?? [];
+        if (response.statusCode == 200) {
+          final data = json.decode(response.body);
+          final features = data['features'] as List<dynamic>? ?? [];
 
-        _logger.d('📡 Tilequery API Response: ${features.length} features');
+          _logger.d('📡 Tilequery API Response: ${features.length} features');
 
-        final facilities = features.map((feature) {
-          final props = feature['properties'] as Map<String, dynamic>? ?? {};
-          final geom = feature['geometry'] as Map<String, dynamic>? ?? {};
-          final coords = geom['coordinates'] as List<dynamic>? ?? [0.0, 0.0];
+          final facilities = features.map((feature) {
+            final props = feature['properties'] as Map<String, dynamic>? ?? {};
+            final geom = feature['geometry'] as Map<String, dynamic>? ?? {};
+            final coords = geom['coordinates'] as List<dynamic>? ?? [0.0, 0.0];
 
-          final facilityLat = (coords[1] as num).toDouble();
-          final facilityLon = (coords[0] as num).toDouble();
+            final facilityLat = (coords[1] as num).toDouble();
+            final facilityLon = (coords[0] as num).toDouble();
 
-          // Calculate distance from search point
-          final distance = _calculateDistance(lat, lon, facilityLat, facilityLon);
+            // Calculate distance from search point
+            final distance = _calculateDistance(lat, lon, facilityLat, facilityLon);
 
-          // Extract facility information
-          final name = props['name'] as String? ?? 'Unnamed Facility';
-          final category = props['amenity'] as String? ?? 'facility';
+            // Extract facility information
+            final name = props['name'] as String? ?? 'Unnamed Facility';
+            final category = props['amenity'] as String? ?? 'facility';
 
-          return Facility(
-            name: name,
-            lat: facilityLat,
-            lon: facilityLon,
-            distance: distance,
-            type: _mapCategoryToType(category),
-            address: props['address'] as String?,
-            capacity: _getCapacityByCategory(category),
-          );
-        }).where((facility) {
-          // Filter to only include facilities within the specified radius
-          return facility.distance <= (radiusMeters / 1000);
-        }).toList();
+            return Facility(
+              name: name,
+              lat: facilityLat,
+              lon: facilityLon,
+              distance: distance,
+              type: _mapCategoryToType(category),
+              address: props['address'] as String?,
+              capacity: _getCapacityByCategory(category),
+            );
+          }).where((facility) {
+            // Filter to only include facilities within the specified radius
+            return facility.distance <= (radiusMeters / 1000);
+          }).toList();
 
-        // Sort by distance and limit to 5 nearest
-        facilities.sort((a, b) => a.distance.compareTo(b.distance));
-        final limitedFacilities = facilities.take(5).toList();
+          // Sort by distance and limit to 5 nearest
+          facilities.sort((a, b) => a.distance.compareTo(b.distance));
+          final limitedFacilities = facilities.take(5).toList();
 
-        _logger.i('✅ Found ${limitedFacilities.length} critical facilities within ${radiusMeters/1000}km');
-        return limitedFacilities;
+          _logger.i('✅ Found ${limitedFacilities.length} critical facilities within ${radiusMeters/1000}km');
+          return limitedFacilities;
 
-      } else {
-        _logger.w('❌ Tilequery API error: ${response.statusCode} - ${response.body}');
+        } else {
+          _logger.w('❌ Tilequery API error (Attempt $attempt): ${response.statusCode} - ${response.body}');
+          if (attempt < maxRetries) {
+            _logger.i('🔄 Retrying in ${attempt * 2} seconds...');
+            await Future.delayed(Duration(seconds: attempt * 2));
+            continue;
+          }
+          throw Exception('API returned status code ${response.statusCode}');
+        }
+      } catch (e) {
+        _logger.e('❌ Error fetching critical facilities (Attempt $attempt): $e');
+        if (attempt < maxRetries) {
+          _logger.i('🔄 Retrying in ${attempt * 2} seconds...');
+          await Future.delayed(Duration(seconds: attempt * 2));
+          continue;
+        }
+        // If all retries failed, return empty list instead of throwing
+        _logger.e('⛔ All $maxRetries attempts failed. Returning empty list.');
         return [];
       }
-    } catch (e) {
-      _logger.e('❌ Error fetching critical facilities: $e');
-      return [];
     }
+    
+    // This should never be reached, but just in case
+    return [];
   }
 
   /// Map category to facility type

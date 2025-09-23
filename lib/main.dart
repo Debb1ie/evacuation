@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:marikina_flood_forecast/core/constants.dart';
 import 'package:marikina_flood_forecast/core/router.dart';
 import 'package:marikina_flood_forecast/core/theme.dart';
-import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 import 'package:marikina_flood_forecast/features/home/data/datasources/weather_remote_data_source.dart';
 import 'package:marikina_flood_forecast/features/home/data/repositories/weather_repository_impl.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';

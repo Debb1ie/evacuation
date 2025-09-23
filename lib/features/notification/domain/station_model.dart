@@ -7,7 +7,9 @@ class StationModel extends Equatable {
   final String location;
   final double latitude;
   final double longitude;
-  final double? warningLevel;
+  final double? baselineWaterLevel;
+  final double? alertLevel;
+  final double? alarmLevel;
   final double? criticalLevel;
   final bool isActive;
   final DateTime? lastUpdated;
@@ -18,11 +20,18 @@ class StationModel extends Equatable {
     required this.location,
     required this.latitude,
     required this.longitude,
-    this.warningLevel,
+    this.baselineWaterLevel,
+    this.alertLevel,
+    this.alarmLevel,
     this.criticalLevel,
     this.isActive = true,
     this.lastUpdated,
   });
+
+  // Legacy properties for backward compatibility
+  double? get warningLevel => alertLevel;
+
+  // For compatibility with old notification logic
 
   /// Get station status based on water level
   StationStatus getStatus(double? waterLevel) {
@@ -30,7 +39,9 @@ class StationModel extends Equatable {
 
     if (criticalLevel != null && waterLevel >= criticalLevel!) {
       return StationStatus.critical;
-    } else if (warningLevel != null && waterLevel >= warningLevel!) {
+    } else if (alarmLevel != null && waterLevel >= alarmLevel!) {
+      return StationStatus.warning; // Alarm maps to warning for notifications
+    } else if (alertLevel != null && waterLevel >= alertLevel!) {
       return StationStatus.warning;
     } else {
       return StationStatus.normal;
@@ -44,7 +55,9 @@ class StationModel extends Equatable {
     String? location,
     double? latitude,
     double? longitude,
-    double? warningLevel,
+    double? baselineWaterLevel,
+    double? alertLevel,
+    double? alarmLevel,
     double? criticalLevel,
     bool? isActive,
     DateTime? lastUpdated,
@@ -55,7 +68,9 @@ class StationModel extends Equatable {
       location: location ?? this.location,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
-      warningLevel: warningLevel ?? this.warningLevel,
+      baselineWaterLevel: baselineWaterLevel ?? this.baselineWaterLevel,
+      alertLevel: alertLevel ?? this.alertLevel,
+      alarmLevel: alarmLevel ?? this.alarmLevel,
       criticalLevel: criticalLevel ?? this.criticalLevel,
       isActive: isActive ?? this.isActive,
       lastUpdated: lastUpdated ?? this.lastUpdated,
@@ -69,7 +84,9 @@ class StationModel extends Equatable {
         location,
         latitude,
         longitude,
-        warningLevel,
+        baselineWaterLevel,
+        alertLevel,
+        alarmLevel,
         criticalLevel,
         isActive,
         lastUpdated,
@@ -92,48 +109,58 @@ class StationList {
   static const List<StationModel> stations = [
     StationModel(
       id: 'montalban',
-      name: 'Montalban',
-      location: 'Montalban, Rizal',
-      latitude: 14.7333,
-      longitude: 121.1333,
-      warningLevel: 15.0,
-      criticalLevel: 18.0,
+      name: 'MONTALBAN',
+      location: 'Montalban (Rodriguez), Rizal',
+      latitude: 14.7330833333333,
+      longitude: 121.130580555556,
+      baselineWaterLevel: 22.40,
+      alertLevel: 22.40,
+      alarmLevel: 23.00,
+      criticalLevel: 23.60,
     ),
     StationModel(
       id: 'san_mateo',
-      name: 'San Mateo',
+      name: 'SAN MATEO',
       location: 'San Mateo, Rizal',
-      latitude: 14.6833,
-      longitude: 121.1167,
-      warningLevel: 14.5,
-      criticalLevel: 17.5,
+      latitude: 14.6795472222222,
+      longitude: 121.1097333333333,
+      baselineWaterLevel: 18.00,
+      alertLevel: 18.00,
+      alarmLevel: 19.00,
+      criticalLevel: 20.00,
     ),
     StationModel(
       id: 'nangka',
-      name: 'Nangka',
-      location: 'Nangka, Marikina',
-      latitude: 14.6667,
-      longitude: 121.1000,
-      warningLevel: 14.0,
-      criticalLevel: 17.0,
+      name: 'NANGKA',
+      location: 'Nangka Bridge, Marikina City',
+      latitude: 14.6740222,
+      longitude: 121.1093194,
+      baselineWaterLevel: 16.50,
+      alertLevel: 16.50,
+      alarmLevel: 17.10,
+      criticalLevel: 17.70,
     ),
     StationModel(
       id: 'tumana_bridge',
-      name: 'Tumana Bridge',
-      location: 'Tumana, Marikina',
-      latitude: 14.6500,
-      longitude: 121.0833,
-      warningLevel: 13.5,
-      criticalLevel: 16.5,
+      name: 'TUMANA',
+      location: 'Tumana Bridge, Marikina City',
+      latitude: 14.6564277777778,
+      longitude: 121.096508333333,
+      baselineWaterLevel: 17.26,
+      alertLevel: 17.26,
+      alarmLevel: 18.26,
+      criticalLevel: 19.26,
     ),
     StationModel(
       id: 'sto_nino',
-      name: 'Sto. Niño',
-      location: 'Sto. Niño, Marikina',
-      latitude: 14.6333,
-      longitude: 121.0667,
-      warningLevel: 13.0,
-      criticalLevel: 16.0,
+      name: 'STO NINO',
+      location: 'Sto. Niño, Marikina City',
+      latitude: 14.6359417,
+      longitude: 121.0931222,
+      baselineWaterLevel: 15.00,
+      alertLevel: 15.00,
+      alarmLevel: 16.00,
+      criticalLevel: 17.00,
     ),
   ];
 

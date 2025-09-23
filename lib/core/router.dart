@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/welcome_page.dart';
 import 'package:marikina_flood_forecast/features/home/presentation/pages/home_page.dart';
@@ -17,7 +16,7 @@ final authService = AuthService();
 
 // Configure GoRouter for navigation
 final router = GoRouter(
-  initialLocation: '/splash', // Start at the splash page
+  initialLocation: '/splash', // Start with splash screen for proper auth flow
   refreshListenable: authService, // Listen for auth state changes
   // Redirect logic based on authentication and initialization state
   redirect: (BuildContext context, GoRouterState state) {

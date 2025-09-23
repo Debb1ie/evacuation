@@ -25,71 +25,71 @@ class RiverForecast {
 
 /// Static data provider for river water level forecasting
 class FloodForecastData {
-  /// Generate dummy forecast data for demonstration
+  /// Generate realistic forecast data for demonstration (using actual Marikina water level ranges)
   static List<RiverForecast> getDummyForecastData() {
     return [
       RiverForecast(
         timeLabel: 'Next 1 Hour',
-        riverLevel: 5.2,
+        riverLevel: 15.8,
         waterStatus: 'Normal',
         statusColor: Colors.green,
         chartIcon: Icons.show_chart,
-        chartData: [4.8, 5.0, 5.2, 5.1, 4.9],
+        chartData: [15.4, 15.6, 15.8, 15.7, 15.5],
         highlights: 'River level stable and within normal range',
         description:
             'Water levels are maintaining stable conditions with minor natural fluctuations. No concerns expected.',
       ),
       RiverForecast(
         timeLabel: 'Next 3 Hours',
-        riverLevel: 5.8,
-        waterStatus: 'Elevated',
+        riverLevel: 16.4,
+        waterStatus: 'Alert',
         statusColor: Colors.orange,
         chartIcon: Icons.trending_up,
-        chartData: [5.2, 5.4, 5.6, 5.8, 5.7],
-        highlights: 'Gradual increase in water levels expected',
+        chartData: [15.8, 16.0, 16.2, 16.4, 16.3],
+        highlights: 'Alert level - gradual increase in water levels expected',
         description:
             'Water levels showing upward trend due to upstream conditions. Continue monitoring for any changes.',
       ),
       RiverForecast(
         timeLabel: 'Next 6 Hours',
-        riverLevel: 6.0,
-        waterStatus: 'High',
-        statusColor: Colors.red,
+        riverLevel: 17.6,
+        waterStatus: 'Alarm',
+        statusColor: Colors.orange,
         chartIcon: Icons.bar_chart,
-        chartData: [5.8, 5.9, 6.0, 5.9, 5.8],
-        highlights: 'High water levels anticipated',
+        chartData: [16.4, 16.8, 17.6, 17.4, 17.2],
+        highlights: 'Alarm level - high water levels anticipated',
         description:
-            'Water levels reaching elevated ranges. Increased monitoring recommended for safety.',
+            'Water levels reaching alarm ranges. Increased monitoring recommended for safety.',
       ),
       RiverForecast(
         timeLabel: 'Next 12 Hours',
-        riverLevel: 6.5,
-        waterStatus: 'Very High',
+        riverLevel: 18.5,
+        waterStatus: 'High',
         statusColor: Colors.red,
         chartIcon: Icons.bar_chart,
-        chartData: [6.0, 6.2, 6.5, 6.4, 6.3],
-        highlights: 'Very high water levels expected',
+        chartData: [17.6, 18.0, 18.5, 18.3, 18.1],
+        highlights: 'High water levels - approaching critical threshold',
         description:
             'Water levels approaching critical ranges. Emergency preparedness protocols may be activated.',
       ),
       RiverForecast(
         timeLabel: 'Next 24 Hours',
-        riverLevel: 7.0,
+        riverLevel: 19.8,
         waterStatus: 'Critical',
         statusColor: Colors.red[900]!,
         chartIcon: Icons.trending_up,
-        chartData: [6.5, 6.8, 7.0, 6.9, 6.7],
+        chartData: [18.5, 19.0, 19.8, 19.6, 19.4],
         highlights: 'Critical water levels forecast',
         description:
             'Water levels reaching critical thresholds. Emergency response teams on standby.',
       ),
       RiverForecast(
         timeLabel: 'Next 48 Hours',
-        riverLevel: 7.5,
+        riverLevel: 20.2,
         waterStatus: 'Emergency',
         statusColor: Colors.red[900]!,
         chartIcon: Icons.bar_chart,
-        chartData: [7.0, 7.2, 7.5, 7.3, 7.1],
+        chartData: [19.8, 20.0, 20.2, 20.1, 19.9],
         highlights: 'Emergency level water conditions',
         description:
             'Extended high water levels expected. Follow all emergency protocols and evacuation orders.',

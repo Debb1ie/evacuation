@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/widgets.dart';
+import '../widgets/forecast_card_improved.dart' as improved;
 
 /// Weather and flood monitoring dashboard displayed in the second tab.
 class MonitoringDashboardPage extends StatelessWidget {
@@ -7,7 +8,10 @@ class MonitoringDashboardPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    
     return Scaffold(
+      backgroundColor: isDarkMode ? const Color(0xFF121212) : Colors.grey[50],
       appBar: AppBar(
         title: const Text('Monitoring Dashboard'),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -19,8 +23,11 @@ class MonitoringDashboardPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Current Weather Section
             const WeatherCard(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            
+            // Flood Alert Section
             const FloodAlertCard(),
             // Data source label for FloodAlertCard
             Padding(
@@ -34,8 +41,10 @@ class MonitoringDashboardPage extends StatelessWidget {
                 textAlign: TextAlign.left,
               ),
             ),
-            const SizedBox(height: 16),
-            const ForecastCard(),
+            const SizedBox(height: 20),
+            
+            // Weather Forecast Section (Improved)
+            const improved.ForecastCard(),
           ],
         ),
       ),

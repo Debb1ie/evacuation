@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../application/water_level_provider.dart';
 import '../../../profile/application/settings_view_model.dart';
+import '../../../home/application/station_provider.dart';
 import '../../../../core/widgets/app_card.dart';
 
 /// Visualizes the last hour of flood levels (six 10-min samples) using a line chart.
@@ -15,6 +16,7 @@ class FloodAlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<WaterLevelProvider>();
     final settings = context.watch<SettingsViewModel>();
+    final stationProvider = context.watch<StationProvider>();
 
     Widget chartContent;
     if (provider.isLoading) {
@@ -29,7 +31,55 @@ class FloodAlertCard extends StatelessWidget {
         return FlSpot(i.toDouble(), p.level);
       });
       final levels = provider.points.map((p) => p.level);
-      final maxY = levels.reduce(math.max) + 0.5;
+      final minLevel = levels.reduce(math.min);
+      final maxLevel = levels.reduce(math.max);
+      
+      // Get current station alert levels for context
+      final station = stationProvider.selectedStation;
+      final alertLevel = station.alertLevel;
+      final alarmLevel = station.alarmLevel;
+      final criticalLevel = station.criticalLevel;
+      
+      // Calculate a meaningful Y-axis range that includes alert levels when relevant
+      final allLevels = [minLevel, maxLevel, alertLevel, alarmLevel, criticalLevel];
+      final contextualMin = allLevels.where((level) => level <= maxLevel + 2).reduce(math.min);
+      final contextualMax = allLevels.where((level) => level >= minLevel - 2).reduce(math.max);
+      
+      final levelRange = contextualMax - contextualMin;
+      final padding = levelRange > 0 ? levelRange * 0.15 : 0.5; // 15% padding
+      final minY = math.max(0, contextualMin - padding);
+      final maxY = contextualMax + padding;
+      
+      // Ensure minimum range for visibility
+      final effectiveMinY = maxY - minY < 1.0 ? math.max(0, maxY - 1.0) : minY;
+      final effectiveMaxY = maxY - minY < 1.0 ? minY + 1.0 : maxY;
+
+      // Create alert level lines if they're within the visible range
+      final alertLines = <HorizontalLine>[];
+      if (alertLevel >= effectiveMinY && alertLevel <= effectiveMaxY) {
+        alertLines.add(HorizontalLine(
+          y: alertLevel,
+          color: const Color(0xFFFFC107),
+          strokeWidth: 2,
+          dashArray: [5, 5],
+        ));
+      }
+      if (alarmLevel >= effectiveMinY && alarmLevel <= effectiveMaxY) {
+        alertLines.add(HorizontalLine(
+          y: alarmLevel,
+          color: const Color(0xFFFF9800),
+          strokeWidth: 2,
+          dashArray: [5, 5],
+        ));
+      }
+      if (criticalLevel >= effectiveMinY && criticalLevel <= effectiveMaxY) {
+        alertLines.add(HorizontalLine(
+          y: criticalLevel,
+          color: const Color(0xFFD32F2F),
+          strokeWidth: 2,
+          dashArray: [5, 5],
+        ));
+      }
 
       chartContent = LineChart(
         LineChartData(
@@ -52,9 +102,9 @@ class FloodAlertCard extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 32,
-                interval: 5,
+                interval: math.max(0.5, (effectiveMaxY - effectiveMinY) / 4), // Show about 4-5 labels
                 getTitlesWidget: (value, meta) => Text(
-                  value.toInt().toString(),
+                  value.toStringAsFixed(1),
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
@@ -127,16 +177,45 @@ class FloodAlertCard extends StatelessWidget {
           lineBarsData: [
             LineChartBarData(
               spots: spots,
-              isCurved: false,
-              color: Colors.blue,
-              dotData: FlDotData(show: true),
-              belowBarData: BarAreaData(show: false),
+              isCurved: true,
+              curveSmoothness: 0.3,
+              color: Theme.of(context).primaryColor,
+              barWidth: 3,
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                  radius: 4,
+                  color: Theme.of(context).primaryColor,
+                  strokeWidth: 2,
+                  strokeColor: Colors.white,
+                ),
+              ),
+              belowBarData: BarAreaData(
+                show: true,
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(context).primaryColor.withOpacity(0.3),
+                    Theme.of(context).primaryColor.withOpacity(0.1),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
             ),
           ],
           borderData: FlBorderData(show: false),
-          gridData: const FlGridData(show: false),
-          minY: 0,
-          maxY: maxY,
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: math.max(0.5, (effectiveMaxY - effectiveMinY) / 4),
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: Theme.of(context).dividerColor.withOpacity(0.2),
+              strokeWidth: 1,
+            ),
+          ),
+          extraLinesData: ExtraLinesData(horizontalLines: alertLines),
+          minY: effectiveMinY.toDouble(),
+          maxY: effectiveMaxY.toDouble(),
         ),
       );
     }
@@ -147,19 +226,59 @@ class FloodAlertCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              Icon(
+                Icons.water,
+                color: Theme.of(context).primaryColor,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
               Text(
-                'Flood Alert',
+                'Water Level Monitor',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const Spacer(),
-              const Text('Last hour'),
+              if (provider.points.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.3),
+                    ),
+                  ),
+                  child: Text(
+                    stationProvider.selectedStation.getAlertStatus(provider.points.last.level),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Text(
+                'Last hour',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+                ),
+              ),
             ],
           ),
+          if (provider.points.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Current: ${provider.points.last.level.toStringAsFixed(2)}m at ${stationProvider.selectedStation.name}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
-          SizedBox(height: 180, child: chartContent),
+          SizedBox(height: 200, child: chartContent),
         ],
       ),
     );
