@@ -16,7 +16,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _pageIndex = 0;
-
+  
   final List<Widget> _pages = [
     const MainHomePage(),              // 1st Tab: The page with the green header
     const MonitoringDashboardPage(),   // 2nd Tab: The page with the forecast cards

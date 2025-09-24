@@ -40,19 +40,25 @@ class WeatherCard extends StatelessWidget {
     return AppCard(
       child: Column(
         children: [
+          // Header with station and change button
           Row(
             children: [
-              const Icon(Icons.location_on_outlined),
-              const SizedBox(width: 8.0),
-              Text(
-                provider.selectedStation.name,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+              Icon(
+                Icons.location_on_outlined,
+                color: Theme.of(context).primaryColor,
+                size: 20,
               ),
-              const Spacer(),
-              TextButton(
+              const SizedBox(width: 8.0),
+              Expanded(
+                child: Text(
+                  provider.selectedStation.name,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).primaryColor,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
                 onPressed: () async {
                   final result = await showSearch(
                     context: context,
@@ -69,76 +75,155 @@ class WeatherCard extends StatelessWidget {
                         .updateStation(result.name);
                   }
                 },
-                child: const Text('Change'),
-              )
-            ],
-          ),
-          const SizedBox(height: 16.0),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Current Weather',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      UnitConverter.temperatureDisplay(
-                        weather.temperature,
-                        settings.temperatureUnit,
-                      ),
-                      style: Theme.of(context)
-                          .textTheme
-                          .displaySmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Humidity: ${weather.humidity}%',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    Text(
-                      'Wind: ${UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit)}',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    Text(
-                      'Precipitation: ${UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit)}',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ],
+                icon: const Icon(Icons.swap_horiz, size: 16),
+                label: const Text('Change'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  children: [
-                    Icon(WeatherCodeUtils.icon(weather.weatherCode),
-                        size: 64,
-                        color: WeatherCodeUtils.color(weather.weatherCode)),
-                    const SizedBox(height: 4),
-                    Text(
-                      WeatherCodeUtils.description(weather.weatherCode),
-                      style: Theme.of(context).textTheme.titleSmall,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              )
             ],
+          ),
+          const SizedBox(height: 20.0),
+          
+          // Main weather display
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  WeatherCodeUtils.color(weather.weatherCode).withOpacity(0.1),
+                  WeatherCodeUtils.color(weather.weatherCode).withOpacity(0.05),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: WeatherCodeUtils.color(weather.weatherCode).withOpacity(0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                // Temperature and status
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        UnitConverter.temperatureDisplay(
+                          weather.temperature,
+                          settings.temperatureUnit,
+                        ),
+                        style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: WeatherCodeUtils.color(weather.weatherCode),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        WeatherCodeUtils.description(weather.weatherCode),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: WeatherCodeUtils.color(weather.weatherCode),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                // Weather icon
+                Icon(
+                  WeatherCodeUtils.icon(weather.weatherCode),
+                  size: 80,
+                  color: WeatherCodeUtils.color(weather.weatherCode),
+                ),
+              ],
+            ),
+          ),
+          
+          const SizedBox(height: 16),
+          
+          // Weather details in a grid
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context).dividerColor.withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildWeatherMetric(
+                    context,
+                    Icons.water_drop_outlined,
+                    'Humidity',
+                    '${weather.humidity}%',
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 40,
+                  color: Theme.of(context).dividerColor.withOpacity(0.3),
+                ),
+                Expanded(
+                  child: _buildWeatherMetric(
+                    context,
+                    Icons.air,
+                    'Wind',
+                    UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 40,
+                  color: Theme.of(context).dividerColor.withOpacity(0.3),
+                ),
+                Expanded(
+                  child: _buildWeatherMetric(
+                    context,
+                    Icons.umbrella_outlined,
+                    'Rain',
+                    UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildWeatherMetric(BuildContext context, IconData icon, String label, String value) {
+    return Column(
+      children: [
+        Icon(
+          icon,
+          size: 20,
+          color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
   }
 }
