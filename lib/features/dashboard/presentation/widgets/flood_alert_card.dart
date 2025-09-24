@@ -232,29 +232,34 @@ class FloodAlertCard extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 8),
-              Text(
-                'Water Level Monitor',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'Water Level Monitor',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
               ),
               const Spacer(),
               if (provider.points.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.3),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)).withOpacity(0.3),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    stationProvider.selectedStation.getAlertStatus(provider.points.last.level),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)),
-                      fontWeight: FontWeight.w600,
+                    child: Text(
+                      stationProvider.selectedStation.getAlertStatus(provider.points.last.level),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Color(stationProvider.selectedStation.getAlertColor(provider.points.last.level)),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
