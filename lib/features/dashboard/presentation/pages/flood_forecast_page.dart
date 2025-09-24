@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../widgets/forecast_card_item.dart';
 import '../models/flood_forecast_data.dart';
 import '../../../home/application/station_provider.dart';
+import '../../application/river_prediction_provider.dart';
+import '../../application/river_forecast_service.dart';
 
 /// Available prediction models for river forecasting
 enum PredictionModel {
@@ -30,18 +32,104 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
   @override
   void initState() {
     super.initState();
-    _loadForecastData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeProvider();
+    });
+  }
+  
+  Future<void> _initializeProvider() async {
+    final riverProvider = context.read<RiverPredictionProvider>();
+    
+    // Check if provider is already initialized
+    if (!riverProvider.hasAnyData && !riverProvider.isInitializing) {
+      debugPrint('🚀 Initializing RiverPredictionProvider with preloading...');
+      setState(() {
+        isLoading = true;
+      });
+      
+      try {
+        await riverProvider.initialize();
+        _updateForecastsFromCache();
+      } catch (e) {
+        debugPrint('❌ Provider initialization failed: $e');
+        setState(() {
+          forecasts = FloodForecastData.getDummyForecastData();
+          isLoading = false;
+        });
+      }
+    } else {
+      // Provider already has data, just update display
+      _updateForecastsFromCache();
+    }
   }
 
   Future<void> _loadForecastData() async {
-    // Simulate loading time
-    await Future.delayed(const Duration(milliseconds: 500));
-
+    final riverProvider = context.read<RiverPredictionProvider>();
+    
+    // Determine model type from selection
+    final modelType = selectedModel == PredictionModel.stgaeGat ? 'full' : 'ablated';
+    debugPrint('Switching to model: $modelType (${selectedModel.displayName})');
+    
+    // Switch model instantly (uses cached data)
+    riverProvider.switchModel(modelType);
+    
+    // Update forecasts immediately from cache
+    _updateForecastsFromCache();
+  }
+  
+  void _updateForecastsFromCache() {
+    final riverProvider = context.read<RiverPredictionProvider>();
+    final stationProvider = context.read<StationProvider>();
+    
     setState(() {
-      // Use dummy data for now
-      forecasts = FloodForecastData.getDummyForecastData();
-      isLoading = false;
+      isLoading = false; // No loading needed - instant from cache
     });
+
+    if (riverProvider.latestPredictions != null) {
+      // Get prediction for selected station
+      final selectedStationName = stationProvider.selectedStation.name;
+      final stationPrediction = riverProvider.getStationPrediction(selectedStationName);
+        
+      if (stationPrediction != null) {
+        // Convert API data to UI format
+        forecasts = RiverForecastService.convertToRiverForecasts(
+          stationPrediction: stationPrediction,
+          selectedStation: selectedStationName,
+          station: stationProvider.selectedStation, // Pass local station for correct thresholds
+        );
+        debugPrint('Loaded ${forecasts.length} forecasts for station: $selectedStationName using ${selectedModel.displayName}');
+      } else {
+        // Fallback to summary if station not found
+        forecasts = RiverForecastService.createStationSummaryForecasts(
+          riverProvider.latestPredictions!.predictions,
+        );
+        debugPrint('Station $selectedStationName not found, using summary data');
+      }
+    } else {
+      // Fallback to dummy data if no cache available
+      forecasts = FloodForecastData.getDummyForecastData();
+      debugPrint('No cached data available, using dummy data');
+    }
+  }
+  
+  /// Force refresh from API (for pull-to-refresh)
+  Future<void> _forceRefresh() async {
+    final riverProvider = context.read<RiverPredictionProvider>();
+    
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      await riverProvider.refreshPredictions();
+      _updateForecastsFromCache();
+    } catch (e) {
+      debugPrint('Error refreshing predictions: $e');
+    } finally {
+      setState(() {
+        isLoading = false;
+      });
+    }
   }
 
   @override
@@ -76,12 +164,45 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
             ),
             // Forecast cards list
             Expanded(
-              child: isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadForecastData,
+              child: Consumer<RiverPredictionProvider>(
+                builder: (context, riverProvider, child) {
+                  if (riverProvider.isInitializing) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const CircularProgressIndicator(
+                            color: Color(0xFF2E7D32),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Loading river predictions...',
+                            style: GoogleFonts.poppins(
+                              fontSize: 16,
+                              color: isDarkMode ? Colors.white70 : Colors.black54,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: riverProvider.preloadProgress,
+                            backgroundColor: Colors.grey.withOpacity(0.3),
+                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2E7D32)),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  
+                  if (isLoading) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF2E7D32),
+                      ),
+                    );
+                  }
+                  
+                  return RefreshIndicator(
+                      onRefresh: _forceRefresh,
                       child: ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         children: forecasts
@@ -89,7 +210,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                                 ForecastCardItem(forecast: forecast))
                             .toList(),
                       ),
-                    ),
+                    );
+                },
+              ),
             ),
           ],
         ),

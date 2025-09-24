@@ -10,6 +10,7 @@ class RiverForecast {
   final List<double> chartData;
   final String highlights;
   final String description;
+  final String? modelType; // Add model type information
 
   const RiverForecast({
     required this.timeLabel,
@@ -20,7 +21,20 @@ class RiverForecast {
     required this.chartData,
     required this.highlights,
     required this.description,
+    this.modelType,
   });
+
+  /// Get display name for model type
+  String get modelDisplayName {
+    switch (modelType) {
+      case 'full':
+        return 'STGAE-GAT';
+      case 'ablated':
+        return 'GAT';
+      default:
+        return 'Unknown';
+    }
+  }
 }
 
 /// Static data provider for river water level forecasting

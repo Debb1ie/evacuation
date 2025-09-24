@@ -17,6 +17,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
+import 'features/dashboard/application/river_prediction_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +77,11 @@ void main() async {
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
         ChangeNotifierProvider.value(value: notificationScheduler),
+        // River prediction provider
+        ChangeNotifierProvider(
+          create: (_) => RiverPredictionProvider(),
+          lazy: false, // Initialize immediately
+        ),
         // Evacuation state provider
         ChangeNotifierProvider(create: (_) => EvacuationStateProvider()),
       ],
