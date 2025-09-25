@@ -21,14 +21,34 @@ class _WelcomePageState extends State<WelcomePage> {
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Privacy Policy'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: MediaQuery.of(context).size.height * 0.7,
-            child: const SingleChildScrollView(
-              child: Text(
-                '''Privacy Policy for HydroCast
+        return Dialog(
+          child: Container(
+            width: MediaQuery.of(context).size.width * 0.9,
+            height: MediaQuery.of(context).size.height * 0.8,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Privacy Policy',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '''Privacy Policy for HydroCast
 Effective Date: September 24, 2025
 
 Introduction
@@ -107,16 +127,13 @@ HydroCast does not target children under 13, but as there are no age restriction
 
 Changes to This Policy
 We may update this policy; significant changes will be notified via the app. Your continued use after changes indicates acceptance.''',
-                style: TextStyle(fontSize: 14),
-              ),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
         );
       },
     );
@@ -127,18 +144,38 @@ We may update this policy; significant changes will be notified via the app. You
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Terms and Conditions'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: MediaQuery.of(context).size.height * 0.7,
-            child: const SingleChildScrollView(
-              child: Text(
-                '''Terms and Conditions for HydroCast
+        return Dialog(
+          child: Container(
+            width: MediaQuery.of(context).size.width * 0.9,
+            height: MediaQuery.of(context).size.height * 0.8,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Terms and Conditions',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '''Terms and Conditions for HydroCast
 Effective Date: September 24, 2025
 
 Acceptance of Terms
-These Terms and Conditions ("Terms") govern your use of HydroCast, a mobile application developed by a student at the Polytechnic University of the Philippines (PUP) for water-level forecasting, notifications, and evacuation guidance in the Philippines. By downloading, installing, or using HydroCast, you agree to these Terms. If you do not agree, do not use the app.
+These Terms and Conditions ("Terms") govern your use of HydroCast, a mobile application developed by students at the Polytechnic University of the Philippines (PUP) for water-level forecasting, notifications, and evacuation guidance in the Philippines. By downloading, installing, or using HydroCast, you agree to these Terms. If you do not agree, do not use the app.
 
 HydroCast is provided "as is" as a student project and is not affiliated with PUP or any government entity. We reserve the right to modify these Terms at any time; updates will be posted in the app, and continued use constitutes acceptance.
 
@@ -184,16 +221,13 @@ If any provision of these Terms is deemed invalid, the remaining provisions rema
 
 Contact
 For questions, contact the developer at: marikina.floodwatch@gmail.com''',
-                style: TextStyle(fontSize: 14),
-              ),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
         );
       },
     );
