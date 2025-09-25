@@ -57,7 +57,7 @@ This Privacy Policy describes how HydroCast, developed and operated by students 
 By using HydroCast, you consent to the practices described in this Privacy Policy. If you do not agree with these terms, please do not use the app. We may update this policy from time to time; changes will be posted within the app, and your continued use constitutes acceptance of the revised policy.
 
 Contact Information
-For questions or concerns about this Privacy Policy, contact the developer at: [Your Email Address or Contact Method – Placeholder; please replace with actual details]. As a student project at PUP, HydroCast is not affiliated with any commercial entity.
+For questions or concerns about this Privacy Policy, contact the developer at: marikina.floodwatch@gmail.com. As a student project at PUP, HydroCast is not affiliated with any commercial entity.
 
 Information We Collect
 We collect the following types of information to provide and improve our services:
