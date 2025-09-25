@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:marikina_flood_forecast/core/conversions.dart';
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
-import 'package:marikina_flood_forecast/features/home/presentation/widgets/station_search_delegate.dart';
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import '../../application/water_level_provider.dart';
 
@@ -58,30 +58,38 @@ class WeatherCard extends StatelessWidget {
                   ),
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final result = await showSearch(
-                    context: context,
-                    delegate: StationSearchDelegate(
-                      allStations: provider.stations,
-                    ),
-                  );
-
-                  if (result != null) {
-                    if (!context.mounted) return;
-                    context.read<StationProvider>().selectStation(result);
-                    context
-                        .read<WaterLevelProvider>()
-                        .updateStation(result.name);
-                  }
-                },
-                icon: const Icon(Icons.swap_horiz, size: 16),
-                label: const Text('Change'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  minimumSize: Size.zero,
+              // Dropdown for station selection
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<Station>(
+                    value: provider.selectedStation,
+                    isDense: true,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+                    items: provider.stations.map<DropdownMenuItem<Station>>((Station station) {
+                      return DropdownMenuItem<Station>(
+                        value: station,
+                        child: Text(
+                          station.name,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (Station? newStation) {
+                      if (newStation != null) {
+                        context.read<StationProvider>().selectStation(newStation);
+                        context.read<WaterLevelProvider>().updateStation(newStation.name);
+                      }
+                    },
+                  ),
                 ),
               ),
+
             ],
           ),
           const SizedBox(height: 20.0),

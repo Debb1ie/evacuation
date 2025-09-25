@@ -1,24 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../home/data/models/weather_model.dart';
-import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart';
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart' as StationModel;
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:provider/provider.dart';
 import '../widgets/data_item_widget.dart';
 import 'package:marikina_flood_forecast/features/profile/application/settings_view_model.dart';
 import 'package:marikina_flood_forecast/core/conversions.dart';
 import 'package:marikina_flood_forecast/features/dashboard/application/water_level_provider.dart';
+import 'package:marikina_flood_forecast/features/dashboard/application/river_prediction_provider.dart';
+import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart' show StationPrediction;
+import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
 
 class MainHomePage extends StatelessWidget {
-  const MainHomePage({super.key});
+  final VoidCallback? onDashboardTap;
+  final VoidCallback? onEvacuationTap;
+  final VoidCallback? onForecastTap;
+  
+  const MainHomePage({
+    super.key,
+    this.onDashboardTap,
+    this.onEvacuationTap,
+    this.onForecastTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
 
-      body: Consumer3<StationProvider, SettingsViewModel, WaterLevelProvider>(
-        builder: (context, stationProvider, settingsProvider, waterProvider, child) {
+      body: Consumer4<StationProvider, SettingsViewModel, WaterLevelProvider, RiverPredictionProvider>(
+        builder: (context, stationProvider, settingsProvider, waterProvider, riverProvider, child) {
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,17 +58,22 @@ class MainHomePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 
-                // Prediction Graph Preview
+                // Water Level Forecast
                 const _SectionTitle(title: 'Water Level Forecast', subtitle: '(Next 48 Hours)'),
                 const SizedBox(height: 12),
-                _PredictionGraphPreview(
+                _WaterLevelForecastChart(
                   stationProvider: stationProvider,
-                  onViewDetails: () {}, // Placeholder for now
+                  waterProvider: waterProvider,
+                  riverProvider: riverProvider,
                 ),
                 const SizedBox(height: 24),
                 
                 // Main Feature Cards at bottom
-                _MainFeaturesSection(),
+                _MainFeaturesSection(
+                  onDashboardTap: onDashboardTap,
+                  onEvacuationTap: onEvacuationTap,
+                  onForecastTap: onForecastTap,
+                ),
                 const SizedBox(height: 100),
               ],
             ),
@@ -78,42 +95,66 @@ class _LocationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: DropdownButtonFormField<Station>(
-        value: provider.selectedStation,
-        decoration: InputDecoration(
-          prefixIcon: Padding(
-            padding: const EdgeInsets.only(left: 0, right: 8.0),
-            child: Text(
-              'Location:',
-              style: GoogleFonts.poppins(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).textTheme.bodyLarge?.color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Select Monitoring Station',
+            style: GoogleFonts.poppins(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Dropdown Station Selection
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<StationModel.Station>(
+                value: provider.selectedStation,
+                isExpanded: true,
+                icon: const Icon(Icons.arrow_drop_down),
+                onChanged: (StationModel.Station? newStation) {
+                  if (newStation != null) {
+                    provider.selectStation(newStation);
+                  }
+                },
+                items: provider.stations.map<DropdownMenuItem<StationModel.Station>>((StationModel.Station station) {
+                  return DropdownMenuItem<StationModel.Station>(
+                    value: station,
+                    child: Text(
+                      station.name,
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
             ),
           ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        style: GoogleFonts.poppins(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).textTheme.bodyLarge?.color,
-        ),
-        icon: Icon(Icons.arrow_drop_down, color: Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.6)),
-        onChanged: (Station? newStation) {
-          if (newStation != null) {
-            provider.selectStation(newStation);
-          }
-        },
-        items: provider.stations.map<DropdownMenuItem<Station>>((s) => DropdownMenuItem<Station>(value: s, child: Text(s.name))).toList(),
-        menuMaxHeight: 250.0,
-        alignment: Alignment.centerLeft,
+        ],
       ),
     );
   }
 }
+
+
 
 class _DataSection extends StatelessWidget {
   final StationProvider stationProvider;
@@ -181,11 +222,15 @@ class _DataIconListView extends StatelessWidget {
     // Create a local variable to work around field promotion limitations
     final level = waterLevel;
     
-    return SizedBox(
+    // Define consistent theme color for all data items
+    const primaryDataColor = Color(0xFF2196F3); // Consistent blue theme
+    
+    return Container(
       height: 110,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 16),
+        padding: const EdgeInsets.only(left: 16, right: 16), // Added right padding for better scrolling
+        physics: const BouncingScrollPhysics(), // Better scroll physics
         children: [
           DataItem(
             icon: Icons.waves, 
@@ -195,55 +240,55 @@ class _DataIconListView extends StatelessWidget {
                 : waterError != null 
                     ? 'Error' 
                     : 'Loading...',
-            color: _getWaterLevelColor(level),
+            color: _getWaterLevelColor(level), // Keep dynamic color for water level status
           ),
           DataItem(
             icon: Icons.thermostat_outlined,
             label: 'Temperature',
             value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
-            color: Colors.orange,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.water_drop_outlined,
             label: 'Humidity',
             value: '${weather.humidity}%',
-            color: Colors.teal,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.water_outlined,
             label: 'Dew Point',
             value: UnitConverter.temperatureDisplay(weather.dewPoint, settings.temperatureUnit),
-            color: Colors.indigo,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.air,
-            label: 'Wind',
+            label: 'Wind Speed',
             value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
-            color: Colors.lightBlue,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.navigation_outlined,
             label: 'Wind Dir.',
             value: _getWindDirectionDisplay(weather.windDirection),
-            color: Colors.blueGrey,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.air_sharp,
             label: 'Wind Gusts',
             value: UnitConverter.windSpeedDisplay(weather.windGusts, settings.windSpeedUnit),
-            color: Colors.cyan,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.cloud_outlined,
             label: 'Cloud Cover',
             value: '${weather.cloudCover.round()}%',
-            color: Colors.grey,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.umbrella_outlined,
-            label: 'Precip.',
+            label: 'Precipitation',
             value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
-            color: Colors.purple,
+            color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.compress,
@@ -521,7 +566,16 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _MainFeaturesSection extends StatelessWidget {
-  const _MainFeaturesSection();
+  final VoidCallback? onDashboardTap;
+  final VoidCallback? onEvacuationTap;
+  final VoidCallback? onForecastTap;
+  
+  const _MainFeaturesSection({
+    this.onDashboardTap,
+    this.onEvacuationTap,
+    this.onForecastTap,
+  });
+  
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -542,7 +596,10 @@ class _MainFeaturesSection extends StatelessWidget {
             title: 'Real-time Monitoring',
             description: 'Live water levels, weather conditions, and flood alerts',
             onTap: () {
-              // Feature cards are informational for now
+              // Navigate to monitoring dashboard tab
+              if (onDashboardTap != null) {
+                onDashboardTap!();
+              }
             },
             gradient: const LinearGradient(
               colors: [Color(0xFF4FC3F7), Color(0xFF29B6F6)],
@@ -556,7 +613,10 @@ class _MainFeaturesSection extends StatelessWidget {
             title: 'Flood Prediction',
             description: 'AI-powered forecasts for water level trends and flood risk',
             onTap: () {
-              // Feature cards are informational for now
+              // Navigate to flood forecast tab
+              if (onForecastTap != null) {
+                onForecastTap!();
+              }
             },
             gradient: const LinearGradient(
               colors: [Color(0xFF66BB6A), Color(0xFF4CAF50)],
@@ -570,7 +630,10 @@ class _MainFeaturesSection extends StatelessWidget {
             title: 'Evacuation Centers',
             description: 'Find nearby safe zones and emergency facilities',
             onTap: () {
-              // Feature cards are informational for now
+              // Navigate to evacuation tab
+              if (onEvacuationTap != null) {
+                onEvacuationTap!();
+              }
             },
             gradient: const LinearGradient(
               colors: [Color(0xFFFF7043), Color(0xFFFF5722)],
@@ -666,205 +729,509 @@ class _FeatureCard extends StatelessWidget {
   }
 }
 
-class _PredictionGraphPreview extends StatelessWidget {
+class _WaterLevelForecastChart extends StatelessWidget {
   final StationProvider stationProvider;
-  final VoidCallback? onViewDetails;
-  
-  const _PredictionGraphPreview({
+  final WaterLevelProvider waterProvider;
+  final RiverPredictionProvider riverProvider;
+
+  const _WaterLevelForecastChart({
     required this.stationProvider,
-    this.onViewDetails,
+    required this.waterProvider,
+    required this.riverProvider,
   });
 
   @override
   Widget build(BuildContext context) {
+    final station = stationProvider.selectedStation;
+    final currentLevel = waterProvider.points.isNotEmpty 
+        ? waterProvider.points.last.level 
+        : station.baselineWaterLevel;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Container(
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.1),
               blurRadius: 8,
-              offset: const Offset(0, 4),
+              offset: const Offset(0, 2),
             ),
           ],
         ),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Water Level Trend',
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Water Level Forecast',
+                      style: GoogleFonts.poppins(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      station.name,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
                 ),
-                GestureDetector(
-                  onTap: onViewDetails,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'View Details',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.green,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward,
-                          size: 14,
-                          color: Colors.green,
-                        ),
-                      ],
-                    ),
+                Text(
+                  'Current: ${currentLevel.toStringAsFixed(2)} m',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: _getWaterLevelColor(currentLevel, station),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            // Simplified prediction chart
-            Container(
-              height: 120,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[200]!),
+            
+            // Loading or Chart Display
+            if (riverProvider.isLoading || riverProvider.isInitializing)
+              Container(
+                height: 200,
+                child: const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 8),
+                      Text('Loading river forecast data...'),
+                    ],
+                  ),
+                ),
+              )
+            else if (riverProvider.error != null)
+              Container(
+                height: 200,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.error_outline, size: 48, color: Colors.grey),
+                      SizedBox(height: 8),
+                      Text(
+                        'Unable to load forecast data',
+                        style: GoogleFonts.poppins(color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              // Water Level Chart with all time steps on X-axis
+              Container(
+                height: 240,
+                child: CustomPaint(
+                  painter: WaterLevelForecastPainter(
+                    station: station,
+                    currentLevel: currentLevel,
+                    forecastData: _getRiverForecastData(station),
+                  ),
+                  child: Container(),
+                ),
               ),
-              child: _buildSimplePredictionChart(context),
-            ),
+            
+            // Legend
             const SizedBox(height: 12),
-            // Time indicators
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildTimeLabel('Now'),
-                _buildTimeLabel('6h'),
-                _buildTimeLabel('12h'),
-                _buildTimeLabel('24h'),
-                _buildTimeLabel('48h'),
-              ],
-            ),
+            _buildLegend(station),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSimplePredictionChart(BuildContext context) {
-    // Sample data points using realistic Marikina water levels
-    // In a real app, this would come from your prediction service
-    final sampleData = [
-      {'time': 0, 'level': 15.2},   // Current: Normal level
-      {'time': 6, 'level': 15.8},   // 6h: Still normal
-      {'time': 12, 'level': 16.5},  // 12h: Approaching alert
-      {'time': 24, 'level': 17.2},  // 24h: Alarm level
-      {'time': 48, 'level': 16.1},  // 48h: Decreasing back to normal
-    ];
-
-    return CustomPaint(
-      painter: SimplePredictionChartPainter(
-        dataPoints: sampleData,
-        alertLevels: {
-          'normal': 15.0,   // Normal baseline
-          'advisory': 16.0, // Alert level
-          'warning': 17.0,  // Alarm level
-        },
-      ),
-      child: Container(),
+  Widget _buildLegend(StationModel.Station station) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _LegendItem('Normal', Colors.green, '< ${station.alertLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Alert', Colors.orange, '${station.alertLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Alarm', Colors.red, '${station.alarmLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Critical', Colors.red.shade700, '${station.criticalLevel.toStringAsFixed(1)}m'),
+      ],
     );
   }
 
-  Widget _buildTimeLabel(String text) {
-    return Text(
-      text,
-      style: GoogleFonts.poppins(
-        fontSize: 12,
-        color: Colors.grey[600],
-        fontWeight: FontWeight.w500,
-      ),
+  Map<String, double> _getRiverForecastData(StationModel.Station station) {
+    // Get forecast data from river prediction provider - specifically use ablated model
+    final predictions = riverProvider.getPredictions('ablated');
+    if (predictions == null) {
+      // Return dummy data if no predictions available
+      final currentLevel = waterProvider.points.isNotEmpty 
+          ? waterProvider.points.last.level 
+          : station.baselineWaterLevel;
+      
+      return {
+        '1h': currentLevel + 0.1,
+        '3h': currentLevel + 0.3,
+        '6h': currentLevel + 0.6,
+        '12h': currentLevel + 1.1,
+        '24h': currentLevel + 1.8,
+        '48h': currentLevel + 0.9,
+      };
+    }
+
+    // Find station predictions for the selected station
+    final stationPrediction = predictions.predictions
+        .where((StationPrediction prediction) => prediction.station.toLowerCase() == station.name.toLowerCase())
+        .firstOrNull;
+
+    if (stationPrediction == null) {
+      // Return dummy data if station not found
+      final currentLevel = waterProvider.points.isNotEmpty 
+          ? waterProvider.points.last.level 
+          : station.baselineWaterLevel;
+      
+      return {
+        '1h': currentLevel + 0.1,
+        '3h': currentLevel + 0.3,
+        '6h': currentLevel + 0.6,
+        '12h': currentLevel + 1.1,
+        '24h': currentLevel + 1.8,
+        '48h': currentLevel + 0.9,
+      };
+    }
+
+    // Extract actual prediction data
+    final forecastData = <String, double>{};
+    final timeHorizons = ['1h', '3h', '6h', '12h', '24h', '48h'];
+    
+    for (final horizon in timeHorizons) {
+      final prediction = stationPrediction.predictions[horizon];
+      if (prediction != null) {
+        forecastData[horizon] = prediction;
+      }
+    }
+
+    return forecastData;
+  }
+
+  Color _getWaterLevelColor(double level, StationModel.Station station) {
+    if (level >= station.criticalLevel) return Colors.red.shade700;
+    if (level >= station.alarmLevel) return Colors.red;
+    if (level >= station.alertLevel) return Colors.orange;
+    return Colors.green;
+  }
+}
+
+
+
+class _LegendItem extends StatelessWidget {
+  final String label;
+  final Color color;
+  final String value;
+
+  const _LegendItem(this.label, this.color, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 12,
+          height: 3,
+          color: color,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: GoogleFonts.poppins(
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.poppins(
+            fontSize: 8,
+            color: Colors.grey.shade600,
+          ),
+        ),
+      ],
     );
   }
 }
 
-class SimplePredictionChartPainter extends CustomPainter {
-  final List<Map<String, dynamic>> dataPoints;
-  final Map<String, double> alertLevels;
+class WaterLevelForecastPainter extends CustomPainter {
+  final StationModel.Station station;
+  final double currentLevel;
+  final Map<String, double> forecastData;
 
-  SimplePredictionChartPainter({
-    required this.dataPoints,
-    required this.alertLevels,
+  WaterLevelForecastPainter({
+    required this.station,
+    required this.currentLevel,
+    required this.forecastData,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.blue
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
+    // Define chart area with more space for Y-axis labels and bottom padding
+    final chartRect = Rect.fromLTRB(50, 20, size.width - 20, size.height - 60);
+    
+    // Calculate Y-axis range with better bounds to prevent overlap
+    final validForecastValues = forecastData.values.where((value) => value > 0 && value.isFinite).toList();
+    final allValues = [
+      currentLevel,
+      ...validForecastValues,
+      station.alertLevel,
+      station.alarmLevel,
+      station.criticalLevel,
+    ].where((value) => value.isFinite).toList();
+    
+    // Ensure we have at least some values to work with
+    if (allValues.isEmpty) {
+      allValues.addAll([currentLevel, station.alertLevel, station.alarmLevel, station.criticalLevel]);
+    }
+    
+    final minDataValue = allValues.reduce((a, b) => a < b ? a : b);
+    final maxDataValue = allValues.reduce((a, b) => a > b ? a : b);
+    
+    // Add padding to Y-axis range (10% padding on each end)
+    final dataRange = maxDataValue - minDataValue;
+    final padding = dataRange * 0.1;
+    
+    final minY = (minDataValue - padding).clamp(0.0, double.infinity).toDouble();
+    final maxY = (maxDataValue + padding).toDouble();
+    final range = (maxY - minY).toDouble();
 
-    final alertPaint = Paint()
-      ..color = Colors.orange.withOpacity(0.3)
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
+    // Draw Y-axis threshold lines
+    _drawThresholdLines(canvas, chartRect, minY, range);
+    
+    // Draw Y-axis labels
+    _drawYAxisLabels(canvas, chartRect, minY, maxY);
+    
+    // Draw X-axis labels for all time steps
+    _drawXAxisLabels(canvas, chartRect);
+    
+    // Draw forecast line connecting all time steps
+    _drawForecastLine(canvas, chartRect, minY, range);
+    
+    // Draw current level indicator
+    _drawCurrentLevelIndicator(canvas, chartRect, minY, range);
+  }
 
-    // Draw alert level line (updated for realistic water levels)
-    final alertY = size.height - ((alertLevels['advisory']! - 14) / 6) * size.height;
+  void _drawThresholdLines(Canvas canvas, Rect rect, double minY, double range) {
+    final alertY = rect.bottom - ((station.alertLevel - minY) / range) * rect.height;
+    final alarmY = rect.bottom - ((station.alarmLevel - minY) / range) * rect.height;
+    final criticalY = rect.bottom - ((station.criticalLevel - minY) / range) * rect.height;
+
+    // Alert level line
     canvas.drawLine(
-      Offset(0, alertY),
-      Offset(size.width, alertY),
-      alertPaint,
+      Offset(rect.left, alertY),
+      Offset(rect.right, alertY),
+      Paint()..color = Colors.orange.withOpacity(0.3)..strokeWidth = 1,
     );
 
-    if (dataPoints.length < 2) return;
+    // Alarm level line
+    canvas.drawLine(
+      Offset(rect.left, alarmY),
+      Offset(rect.right, alarmY),
+      Paint()..color = Colors.red.withOpacity(0.3)..strokeWidth = 1,
+    );
 
-    // Create path for the water level trend
+    // Critical level line
+    canvas.drawLine(
+      Offset(rect.left, criticalY),
+      Offset(rect.right, criticalY),
+      Paint()..color = Colors.red.shade700.withOpacity(0.3)..strokeWidth = 1,
+    );
+  }
+
+  void _drawYAxisLabels(Canvas canvas, Rect rect, double minY, double maxY) {
+    final textPainter = TextPainter(
+      textDirection: TextDirection.ltr,
+    );
+
+    // Draw Y-axis threshold labels with better positioning
+    final levels = [station.alertLevel, station.alarmLevel, station.criticalLevel];
+    final range = maxY - minY;
+    
+    for (int i = 0; i < levels.length; i++) {
+      final levelY = rect.bottom - ((levels[i] - minY) / range) * rect.height;
+      
+      // Only draw label if it's within the visible chart area with some margin
+      if (levelY >= rect.top + 15 && levelY <= rect.bottom - 15) {
+        textPainter.text = TextSpan(
+          text: '${levels[i].toStringAsFixed(1)}m',
+          style: GoogleFonts.poppins(
+            fontSize: 9,
+            color: Colors.grey.shade600,
+            fontWeight: FontWeight.w500,
+          ),
+        );
+        textPainter.layout();
+        textPainter.paint(canvas, Offset(5, levelY - textPainter.height / 2));
+      }
+    }
+    
+    // Also draw min and max labels for reference
+    textPainter.text = TextSpan(
+      text: '${maxY.toStringAsFixed(1)}m',
+      style: GoogleFonts.poppins(
+        fontSize: 8,
+        color: Colors.grey.shade500,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(canvas, Offset(5, rect.top - 2));
+    
+    textPainter.text = TextSpan(
+      text: '${minY.toStringAsFixed(1)}m',
+      style: GoogleFonts.poppins(
+        fontSize: 8,
+        color: Colors.grey.shade500,
+      ),
+    );
+    textPainter.layout();
+    textPainter.paint(canvas, Offset(5, rect.bottom - textPainter.height + 2));
+  }
+
+  void _drawXAxisLabels(Canvas canvas, Rect rect) {
+    final textPainter = TextPainter(textDirection: TextDirection.ltr);
+    final timeSteps = ['1H', '3H', '6H', '12H', '24H', '48H'];
+    
+    for (int i = 0; i < timeSteps.length; i++) {
+      final x = rect.left + (i / (timeSteps.length - 1)) * rect.width;
+      
+      textPainter.text = TextSpan(
+        text: timeSteps[i],
+        style: GoogleFonts.poppins(
+          fontSize: 10,
+          color: Colors.grey.shade600,
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(canvas, Offset(x - textPainter.width / 2, rect.bottom + 10));
+    }
+  }
+
+  void _drawForecastLine(Canvas canvas, Rect rect, double minY, double range) {
+    final timeSteps = ['1h', '3h', '6h', '12h', '24h', '48h'];
     final path = Path();
-    bool firstPoint = true;
+    final paint = Paint()
+      ..color = Colors.blue
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
 
-    for (int i = 0; i < dataPoints.length; i++) {
-      final point = dataPoints[i];
-      final x = (i / (dataPoints.length - 1)) * size.width;
-      final y = size.height - ((point['level'] - 14) / 6) * size.height;
+    bool pathStarted = false;
 
-      if (firstPoint) {
+    for (int i = 0; i < timeSteps.length; i++) {
+      final prediction = forecastData[timeSteps[i]];
+      if (prediction == null) continue;
+
+      final x = rect.left + (i / (timeSteps.length - 1)) * rect.width;
+      final y = rect.bottom - ((prediction - minY) / range) * rect.height;
+      
+      if (!pathStarted) {
         path.moveTo(x, y);
-        firstPoint = false;
+        pathStarted = true;
       } else {
         path.lineTo(x, y);
       }
-
-      // Draw data points
-      final pointPaint = Paint()
-        ..color = _getColorForLevel(point['level'])
-        ..style = PaintingStyle.fill;
       
-      canvas.drawCircle(Offset(x, y), 4, pointPaint);
+      // Draw data points with color based on level
+      canvas.drawCircle(
+        Offset(x, y), 
+        4, 
+        Paint()
+          ..color = _getColorForLevel(prediction)
+          ..style = PaintingStyle.fill,
+      );
+
+      // Draw white border around points for better visibility
+      canvas.drawCircle(
+        Offset(x, y), 
+        4, 
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 1
+          ..style = PaintingStyle.stroke,
+      );
     }
 
-    canvas.drawPath(path, paint);
+    if (pathStarted) {
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  void _drawCurrentLevelIndicator(Canvas canvas, Rect rect, double minY, double range) {
+    final y = rect.bottom - ((currentLevel - minY) / range) * rect.height;
+    
+    // Draw current level line (dashed)
+    final dashPaint = Paint()
+      ..color = _getColorForLevel(currentLevel).withOpacity(0.7)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+
+    _drawDashedLine(canvas, Offset(rect.left, y), Offset(rect.right, y), dashPaint);
+    
+    // Draw current level indicator at the start
+    canvas.drawCircle(
+      Offset(rect.left, y),
+      6,
+      Paint()
+        ..color = _getColorForLevel(currentLevel)
+        ..style = PaintingStyle.fill,
+    );
+
+    // Add white border
+    canvas.drawCircle(
+      Offset(rect.left, y),
+      6,
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  void _drawDashedLine(Canvas canvas, Offset start, Offset end, Paint paint) {
+    const dashWidth = 5;
+    const dashSpace = 3;
+    double distance = (end - start).distance;
+    double currentDistance = 0;
+
+    while (currentDistance < distance) {
+      final dashEnd = currentDistance + dashWidth;
+      if (dashEnd > distance) {
+        canvas.drawLine(
+          start + (end - start) * (currentDistance / distance),
+          end,
+          paint,
+        );
+        break;
+      }
+
+      canvas.drawLine(
+        start + (end - start) * (currentDistance / distance),
+        start + (end - start) * (dashEnd / distance),
+        paint,
+      );
+
+      currentDistance = dashEnd + dashSpace;
+    }
   }
 
   Color _getColorForLevel(double level) {
-    if (level < alertLevels['normal']!) return Colors.green;
-    if (level < alertLevels['advisory']!) return Colors.orange;
-    if (level < alertLevels['warning']!) return Colors.red;
-    return Colors.red[900]!;
+    if (level >= station.criticalLevel) return Colors.red.shade700;
+    if (level >= station.alarmLevel) return Colors.red;
+    if (level >= station.alertLevel) return Colors.orange;
+    return Colors.green;
   }
 
   @override
