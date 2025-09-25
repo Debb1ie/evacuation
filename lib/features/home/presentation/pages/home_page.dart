@@ -17,14 +17,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _pageIndex = 0;
   
-  final List<Widget> _pages = [
-    const MainHomePage(),              // 1st Tab: The page with the green header
-    const MonitoringDashboardPage(),   // 2nd Tab: The page with the forecast cards
-    const EvacuationPage(),            // 3rd Tab
-    const ProfilePage(),               // 4th Tab
-    const RiverForecastPage(),         // 5th Tab: River Forecast (accessed via FAB)
-  ];
-  
   void _onItemTapped(int index) {
     setState(() {
       _pageIndex = index;
@@ -33,6 +25,17 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final List<Widget> _pages = [
+      MainHomePage(                      // 1st Tab: The page with the green header
+        onDashboardTap: () => _onItemTapped(1),    // Navigate to Monitoring Dashboard
+        onEvacuationTap: () => _onItemTapped(2),   // Navigate to Evacuation
+        onForecastTap: () => _onItemTapped(4),     // Navigate to River Forecast
+      ),
+      const MonitoringDashboardPage(),   // 2nd Tab: The page with the forecast cards
+      const EvacuationPage(),            // 3rd Tab
+      const ProfilePage(),               // 4th Tab
+      const RiverForecastPage(),         // 5th Tab: River Forecast (accessed via FAB)
+    ];
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     
     // Define colors based on theme
