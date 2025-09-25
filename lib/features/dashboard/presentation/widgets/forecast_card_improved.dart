@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/conversions.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../profile/application/settings_view_model.dart';
+import '../../../home/application/station_provider.dart';
 import '../../application/forecast_provider.dart';
 import 'weather_code_utils.dart';
 
@@ -14,9 +15,19 @@ class ForecastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final forecastProvider = context.watch<ForecastProvider>();
+    final stationProvider = context.watch<StationProvider>();
     final settings = context.watch<SettingsViewModel>();
     final textTheme = Theme.of(context).textTheme;
-    final stationName = forecastProvider.station?.name ?? 'Selected station';
+    
+    // Sync forecast data with selected station
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      forecastProvider.syncWithStation(
+        stationProvider.selectedStation,
+        stationProvider.weatherVersion,
+      );
+    });
+    
+    final stationName = forecastProvider.station?.name ?? stationProvider.selectedStation.name;
 
     final showProgressBanner =
         forecastProvider.isLoading && forecastProvider.periods.isNotEmpty;
@@ -163,7 +174,7 @@ class _ForecastBody extends StatelessWidget {
     return Column(
       children: [
         for (var i = 0; i < periods.length; i++)
-          _SimpleForecastTile(
+          _ForecastPeriodTile(
             period: periods[i],
             settings: settings,
             showDivider: i < periods.length - 1,
@@ -174,8 +185,8 @@ class _ForecastBody extends StatelessWidget {
 }
 
 /// Simplified forecast tile with essential information and expandable details
-class _SimpleForecastTile extends StatefulWidget {
-  const _SimpleForecastTile({
+class _ForecastPeriodTile extends StatefulWidget {
+  const _ForecastPeriodTile({
     required this.period,
     required this.settings,
     required this.showDivider,
@@ -186,23 +197,71 @@ class _SimpleForecastTile extends StatefulWidget {
   final bool showDivider;
 
   @override
-  State<_SimpleForecastTile> createState() => _SimpleForecastTileState();
+  State<_ForecastPeriodTile> createState() => _ForecastPeriodTileState();
 }
 
-class _SimpleForecastTileState extends State<_SimpleForecastTile> {
+class _ForecastPeriodTileState extends State<_ForecastPeriodTile> {
   bool _isExpanded = false;
+  DateTime? _selectedTimestamp;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTimestamp = _initialTimestamp(widget.period.hourlyEntries);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ForecastPeriodTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final entries = widget.period.hourlyEntries;
+    if (_selectedTimestamp == null) {
+      final initial = _initialTimestamp(entries);
+      if (initial != null) {
+        setState(() => _selectedTimestamp = initial);
+      }
+      return;
+    }
+
+    final stillExists = entries.any(
+      (entry) => entry.timestamp.isAtSameMomentAs(_selectedTimestamp!),
+    );
+    if (!stillExists) {
+      final fallback = _initialTimestamp(entries);
+      if (fallback != null && !fallback.isAtSameMomentAs(_selectedTimestamp!)) {
+        setState(() => _selectedTimestamp = fallback);
+      }
+    }
+  }
+
+  DateTime? _initialTimestamp(List<ForecastHourlyEntry> entries) {
+    if (entries.isEmpty) return null;
+    final upcoming = widget.period.nearestUpcomingEntry();
+    if (upcoming != null) return upcoming.timestamp;
+    return entries.first.timestamp;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
+    final entries = widget.period.hourlyEntries;
 
-    final selectedEntry = widget.period.nearestUpcomingEntry() ?? 
-        (widget.period.hourlyEntries.isNotEmpty ? widget.period.hourlyEntries.first : null);
+    ForecastHourlyEntry? selectedEntry;
+    if (_selectedTimestamp != null) {
+      selectedEntry = widget.period.entryAt(_selectedTimestamp!);
+    }
+    selectedEntry ??= widget.period.nearestUpcomingEntry();
+    selectedEntry ??= entries.isNotEmpty ? entries.first : null;
 
     final selectedWeatherCode = selectedEntry?.weatherCode ?? widget.period.weatherCode;
     final iconColor = WeatherCodeUtils.color(selectedWeatherCode);
     final description = WeatherCodeUtils.description(selectedWeatherCode);
+
+    final temperatureValue = selectedEntry?.temperature ?? widget.period.averageTemperature;
+    final temperatureDisplay = UnitConverter.temperatureDisplay(
+      temperatureValue,
+      widget.settings.temperatureUnit,
+    );
 
     final highTemp = UnitConverter.temperatureDisplay(
       widget.period.maxTemperature,
@@ -221,6 +280,7 @@ class _SimpleForecastTileState extends State<_SimpleForecastTile> {
 
     final humidityValue = selectedEntry?.humidity ?? widget.period.humidity;
     final windValue = selectedEntry?.windSpeed ?? widget.period.windSpeed;
+    final selectedTimestamp = selectedEntry?.timestamp;
 
     return Container(
       margin: EdgeInsets.only(bottom: widget.showDivider ? 12 : 0),
@@ -281,6 +341,13 @@ class _SimpleForecastTileState extends State<_SimpleForecastTile> {
                               color: textTheme.bodyMedium?.color?.withOpacity(0.7),
                             ),
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'High / Low: $highTemp / $lowTemp',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: textTheme.bodySmall?.color?.withOpacity(0.8),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -290,7 +357,7 @@ class _SimpleForecastTileState extends State<_SimpleForecastTile> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '$highTemp / $lowTemp',
+                          temperatureDisplay,
                           style: textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -324,6 +391,19 @@ class _SimpleForecastTileState extends State<_SimpleForecastTile> {
                     ),
                   ],
                 ),
+                
+                // Time picker for hourly entries
+                if (entries.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _HourDropdown(
+                    entries: entries,
+                    selected: selectedTimestamp,
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedTimestamp = value);
+                    },
+                  ),
+                ],
                 
                 // Expanded details
                 if (_isExpanded) ...[
@@ -564,6 +644,48 @@ class _ErrorState extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HourDropdown extends StatelessWidget {
+  const _HourDropdown({
+    required this.entries,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<ForecastHourlyEntry> entries;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = entries.map((entry) {
+      final timeString = '${entry.timestamp.hour.toString().padLeft(2, '0')}:00';
+      return DropdownMenuItem<DateTime>(
+        value: entry.timestamp,
+        child: Text(timeString),
+      );
+    }).toList();
+
+    return Row(
+      children: [
+        Icon(
+          Icons.access_time,
+          size: 16,
+          color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
+        ),
+        const SizedBox(width: 8),
+        DropdownButtonHideUnderline(
+          child: DropdownButton<DateTime>(
+            value: selected ?? entries.first.timestamp,
+            items: items,
+            onChanged: onChanged,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
     );
   }
 }
