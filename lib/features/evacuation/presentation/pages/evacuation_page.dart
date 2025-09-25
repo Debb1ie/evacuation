@@ -499,7 +499,6 @@ class _EvacuationPageState extends State<EvacuationPage>
         geometry: mapbox.Point(
           coordinates: mapbox.Position(facility.lon,
               facility.lat + 0.0003), // Slightly above the marker (closer)
-          coordinates: mapbox.Position(facility.lon, facility.lat + 0.0003), // Slightly above the marker
         ),
         textField: facility.name,
         textColor: Colors.black.toARGB32(),
@@ -604,8 +603,6 @@ class _EvacuationPageState extends State<EvacuationPage>
                   },
                   onStyleLoadedListener:
                       (mapbox.StyleLoadedEventData event) async {
-                    print('Mapbox style loaded');
-                  onStyleLoadedListener: (mapbox.StyleLoadedEventData event) async {
                     debugPrint('Mapbox style loaded');
                     try {
                       final controller = _mapController;
@@ -617,13 +614,6 @@ class _EvacuationPageState extends State<EvacuationPage>
                           .createPolylineAnnotationManager();
                       _pointAnnotationManager ??= await controller.annotations
                           .createPointAnnotationManager();
-
-                      print('Annotation managers created successfully');
-
-
-                      _annotationManager ??= await controller.annotations.createCircleAnnotationManager();
-                      _polylineManager ??= await controller.annotations.createPolylineAnnotationManager();
-                      _pointAnnotationManager ??= await controller.annotations.createPointAnnotationManager();
 
                       debugPrint('Annotation managers created successfully');
 
@@ -640,15 +630,6 @@ class _EvacuationPageState extends State<EvacuationPage>
                         }
                       });
 
-                      // Register CircleAnnotation tap handling using tapEvents callback
-                      _annotationManager?.tapEvents(onTap: (mapbox.CircleAnnotation ann) {
-                        final facility = _circleIdToFacility[ann.id];
-                        if (facility != null) {
-                          // ignore: discarded_futures
-                          _onFacilityMarkerTapped(facility);
-                        }
-                      });
-
                       // Diagnostic: force camera to Marikina center and zoom to ensure tiles load
                       try {
                         final diagnosticCamera = mapbox.CameraOptions(
@@ -658,13 +639,10 @@ class _EvacuationPageState extends State<EvacuationPage>
                         );
                         await controller.easeTo(diagnosticCamera,
                             mapbox.MapAnimationOptions(duration: 700));
-                        print('Camera moved to diagnostic center (Marikina)');
-                        await controller.easeTo(diagnosticCamera, mapbox.MapAnimationOptions(duration: 700));
                         debugPrint('Camera moved to diagnostic center (Marikina)');
                       } catch (e) {
                         debugPrint('Error moving camera for diagnostics: $e');
                       }
-
 
                       // Diagnostic: add a temporary test marker (circle) at a known Marikina coordinate
                       try {
@@ -679,13 +657,10 @@ class _EvacuationPageState extends State<EvacuationPage>
                         );
                         final created =
                             await _annotationManager?.create(testAnnotation);
-                        print('Diagnostic test annotation created: $created');
-                        final created = await _annotationManager?.create(testAnnotation);
                         debugPrint('Diagnostic test annotation created: $created');
                       } catch (e) {
                         debugPrint('Error creating diagnostic annotation: $e');
                       }
-
 
                       // Initialize with existing facilities if available
                       final evacuationProvider =
