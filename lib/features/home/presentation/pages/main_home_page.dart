@@ -426,8 +426,13 @@ class _QuickStatusSection extends StatelessWidget {
             child: _StatusCard(
               icon: weatherIcon,
               title: 'Weather',
-              value: stationProvider.weatherData?.temperature.round().toString() ?? '--',
-              unit: '°C',
+              value: stationProvider.weatherData != null
+                  ? UnitConverter.temperatureDisplay(
+                      stationProvider.weatherData!.temperature,
+                      settingsProvider.temperatureUnit,
+                    )
+                  : '--',
+              unit: '',
               status: _getWeatherStatus(stationProvider.weatherData),
               color: Colors.blue,
             ),
@@ -483,7 +488,7 @@ class _StatusCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
-    required this.unit,
+    this.unit = '',
     required this.status,
     required this.color,
   });
@@ -525,20 +530,25 @@ class _StatusCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                value,
-                style: GoogleFonts.poppins(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                unit,
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  color: Colors.grey[600],
+              Text.rich(
+                TextSpan(
+                  text: value,
+                  style: GoogleFonts.poppins(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                  children: [
+                    if (unit.isNotEmpty)
+                      TextSpan(
+                        text: ' $unit',
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],

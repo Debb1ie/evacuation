@@ -66,17 +66,6 @@ class MeasurementUnitsPage extends StatelessWidget {
                   PrecipitationUnit.inches: 'Inches'
                 },
               ),
-              _buildUnitSection<DistanceUnit>(
-                context: context,
-                title: 'Distance Units',
-                currentValue: model.distanceUnit,
-                allValues: DistanceUnit.values,
-                onSelected: (unit) => model.setDistanceUnit(unit as DistanceUnit),
-                displayNames: {
-                  DistanceUnit.kilometers: 'Kilometers',
-                  DistanceUnit.miles: 'Miles'
-                },
-              ),
             ],
           );
         },

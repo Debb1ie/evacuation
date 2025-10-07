@@ -8,8 +8,6 @@ enum TemperatureUnit { celsius, fahrenheit }
 enum WindSpeedUnit { kmh, ms, knots }
 enum PressureUnit { hpa, inches, kpa, mm }
 enum PrecipitationUnit { millimeters, inches }
-enum DistanceUnit { kilometers, miles }
-
 class SettingsViewModel extends ChangeNotifier {
   // --- Private properties with default values ---
 
@@ -23,7 +21,6 @@ class SettingsViewModel extends ChangeNotifier {
   WindSpeedUnit _windSpeedUnit = WindSpeedUnit.kmh;
   PressureUnit _pressureUnit = PressureUnit.hpa;
   PrecipitationUnit _precipitationUnit = PrecipitationUnit.millimeters;
-  DistanceUnit _distanceUnit = DistanceUnit.kilometers;
 
   // General Settings
   bool _timeFormat24h = true;
@@ -42,7 +39,6 @@ class SettingsViewModel extends ChangeNotifier {
   WindSpeedUnit get windSpeedUnit => _windSpeedUnit;
   PressureUnit get pressureUnit => _pressureUnit;
   PrecipitationUnit get precipitationUnit => _precipitationUnit;
-  DistanceUnit get distanceUnit => _distanceUnit;
 
   // General Settings
   bool get timeFormat24h => _timeFormat24h;
@@ -99,11 +95,6 @@ class SettingsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDistanceUnit(DistanceUnit unit) {
-    _distanceUnit = unit;
-    _saveSettings();
-    notifyListeners();
-  }
 
   void setTimeFormat(bool is24h) {
     _timeFormat24h = is24h;
@@ -167,7 +158,6 @@ class SettingsViewModel extends ChangeNotifier {
     await prefs.setString('windSpeedUnit', _windSpeedUnit.name);
     await prefs.setString('pressureUnit', _pressureUnit.name);
     await prefs.setString('precipitationUnit', _precipitationUnit.name);
-    await prefs.setString('distanceUnit', _distanceUnit.name);
     await prefs.setBool('timeFormat24h', _timeFormat24h);
     await prefs.setBool('locationServicesEnabled', _locationServicesEnabled);
     await prefs.setString('themeMode', _themeMode.name);
@@ -194,9 +184,6 @@ class SettingsViewModel extends ChangeNotifier {
     _precipitationUnit = PrecipitationUnit.values.firstWhere(
         (e) => e.name == prefs.getString('precipitationUnit'),
         orElse: () => _precipitationUnit);
-    _distanceUnit = DistanceUnit.values.firstWhere(
-        (e) => e.name == prefs.getString('distanceUnit'),
-        orElse: () => _distanceUnit);
 
     // Load General Settings
     _timeFormat24h = prefs.getBool('timeFormat24h') ?? _timeFormat24h;
