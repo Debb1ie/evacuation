@@ -6,6 +6,7 @@ import 'package:marikina_flood_forecast/features/profile/presentation/pages/meas
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/update_personal_info_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/widgets/settings_toggle_tile.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
+import 'package:marikina_flood_forecast/features/profile/presentation/pages/weather_info_page.dart';
 import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
 import 'package:go_router/go_router.dart';
 
@@ -101,6 +102,15 @@ class ProfilePage extends StatelessWidget {
                     model.setLocationServices(enabled);
                   },
                 ),
+                const SizedBox(height: 24),
+                _buildAccountButton(context, 'Weather Data Guide', () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const WeatherInfoPage(),
+                    ),
+                  );
+                }),
                 const SizedBox(height: 24),
                 _buildSectionHeader('Account Management'),
                 const SizedBox(height: 8),
