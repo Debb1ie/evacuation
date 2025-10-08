@@ -18,6 +18,7 @@ import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
 import 'features/dashboard/application/river_prediction_provider.dart';
+import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,6 +53,8 @@ void main() async {
   );
   await notificationScheduler.initialize();
 
+  final emailNotificationService = EmailNotificationService();
+
   runApp(
     MultiProvider(
       providers: [
@@ -77,6 +80,7 @@ void main() async {
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
         ChangeNotifierProvider.value(value: notificationScheduler),
+        Provider.value(value: emailNotificationService),
         // River prediction provider
         ChangeNotifierProvider(
           create: (_) => RiverPredictionProvider(),
