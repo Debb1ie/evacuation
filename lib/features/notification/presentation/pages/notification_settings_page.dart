@@ -9,6 +9,7 @@ import '../../application/email_notification_service.dart';
 import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Notification settings page for configuring notification preferences
 class NotificationSettingsPage extends StatefulWidget {
@@ -403,6 +404,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final notificationService = context.read<NotificationService>();
     final emailService = context.read<EmailNotificationService>();
     final selectedStation = notificationService.getSelectedStation();
+    final userEmail = Supabase.instance.client.auth.currentUser?.email;
 
     if (selectedStation == null) {
       if (!mounted) return;
@@ -412,9 +414,20 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       return;
     }
 
+    if (userEmail == null || userEmail.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to send email: no authenticated user email found.')),
+      );
+      return;
+    }
+
     setState(() => _isSendingEmail = true);
     try {
-      final result = await emailService.sendTestEmail(station: selectedStation);
+      final result = await emailService.sendTestEmail(
+        station: selectedStation,
+        recipientEmail: userEmail,
+      );
       if (!mounted) return;
       final levelDisplay = result.waterLevel != null
           ? '${result.waterLevel!.toStringAsFixed(2)} m'
@@ -422,7 +435,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Test email sent to botany_gosling006@simplelogin.com for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}).',
+            'Test email sent to $userEmail for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}).',
           ),
         ),
       );
