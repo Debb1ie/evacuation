@@ -16,7 +16,6 @@ class EmailNotificationService {
 
   Future<EmailSendResult> sendTestEmail({
     required StationModel station,
-    String? recipient,
   }) async {
     final smtpHost = dotenv.env['SMTP_HOST'];
     final smtpPortRaw = dotenv.env['SMTP_PORT'];
@@ -46,7 +45,7 @@ class EmailNotificationService {
 
     final message = Message()
       ..from = Address(smtpUsername!, 'HydroCast Notifications')
-      ..recipients.add(recipient ?? smtpUsername)
+      ..recipients.add('botany_gosling006@simplelogin.com')
       ..subject = 'HydroCast Water Level Update – ${station.name}'
       ..html = _buildEmailHtml(
         station: station,

@@ -422,7 +422,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Test email sent for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}).',
+            'Test email sent to botany_gosling006@simplelogin.com for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}).',
           ),
         ),
       );
