@@ -367,7 +367,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         content: Text(
           ns.settings.hourlyUpdatesEnabled &&
                   ns.settings.emailNotificationsEnabled
-              ? 'Settings saved. You will receive test emails every minute (temporary) when a station is selected.'
+              ? 'Settings saved. You will receive hourly email updates when a station is selected.'
               : 'Settings saved.',
         ),
       ),

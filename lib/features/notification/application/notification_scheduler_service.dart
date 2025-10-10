@@ -187,7 +187,7 @@ class NotificationSchedulerService extends ChangeNotifier {
   void _startEmailNotifications() {
     _stopEmailNotifications();
 
-    _emailTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
+    _emailTimer = Timer.periodic(const Duration(hours: 1), (timer) async {
       final station = _notificationService.getSelectedStation();
       final recipientEmail = _authService.currentUser?.email;
 
@@ -214,7 +214,7 @@ class NotificationSchedulerService extends ChangeNotifier {
       }
     });
 
-    debugPrint('Email scheduler active (interval: 1 minute for testing).');
+    debugPrint('Email scheduler active (interval: 1 hour).');
   }
 
   void _stopEmailNotifications() {
