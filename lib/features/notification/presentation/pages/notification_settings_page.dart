@@ -362,6 +362,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final ns = context.read<NotificationService>();
     await ns.saveSettings(ns.settings);
     if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ns.settings.hourlyUpdatesEnabled &&
+                  ns.settings.emailNotificationsEnabled
+              ? 'Settings saved. You will receive test emails every minute (temporary) when a station is selected.'
+              : 'Settings saved.',
+        ),
+      ),
+    );
     context.pop();
   }
 

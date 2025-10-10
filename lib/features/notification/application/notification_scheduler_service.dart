@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:marikina_flood_forecast/features/auth/application/auth_service.dart';
+import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
 import 'notification_manager.dart';
 import 'notification_service.dart';
 import '../domain/station_model.dart';
@@ -8,15 +11,22 @@ import '../domain/station_model.dart';
 class NotificationSchedulerService extends ChangeNotifier {
   final NotificationService _notificationService;
   final NotificationManager _notificationManager;
+  final EmailNotificationService _emailNotificationService;
+  final AuthService _authService;
 
   Timer? _thresholdCheckTimer;
+  Timer? _emailTimer;
   bool _isActive = false;
 
   NotificationSchedulerService({
     required NotificationService notificationService,
     required NotificationManager notificationManager,
+    required EmailNotificationService emailNotificationService,
+    required AuthService authService,
   })  : _notificationService = notificationService,
-      _notificationManager = notificationManager;
+        _notificationManager = notificationManager,
+        _emailNotificationService = emailNotificationService,
+        _authService = authService;
 
   /// Initialize the scheduler service
   Future<void> initialize() async {
@@ -51,6 +61,7 @@ class NotificationSchedulerService extends ChangeNotifier {
   void stop() {
     _notificationManager.stopHourlyNotifications();
     _thresholdCheckTimer?.cancel();
+    _stopEmailNotifications();
     _isActive = false;
     notifyListeners();
   }
@@ -58,8 +69,14 @@ class NotificationSchedulerService extends ChangeNotifier {
   /// Start hourly notifications for selected station
   Future<void> _startHourlyNotifications() async {
     final selectedStationId = _notificationService.selectedStationId;
-    if (selectedStationId != null && _notificationService.settings.hourlyUpdatesEnabled) {
+    if (selectedStationId != null &&
+        _notificationService.settings.hourlyUpdatesEnabled &&
+        _notificationService.settings.emailNotificationsEnabled) {
       await _notificationManager.startHourlyNotifications(selectedStationId);
+      _startEmailNotifications();
+    } else {
+      debugPrint('Email scheduler not started: $selectedStationId, hourly=${_notificationService.settings.hourlyUpdatesEnabled}, email=${_notificationService.settings.emailNotificationsEnabled}');
+      _stopEmailNotifications();
     }
   }
 
@@ -121,14 +138,17 @@ class NotificationSchedulerService extends ChangeNotifier {
   Future<void> _updateNotificationSchedule() async {
     final selectedStationId = _notificationService.selectedStationId;
 
-    // Stop existing notifications
     _notificationManager.stopHourlyNotifications();
+    _stopEmailNotifications();
 
-    // Start new notifications if conditions are met
     if (selectedStationId != null &&
         _notificationService.settings.hourlyUpdatesEnabled &&
+        _notificationService.settings.emailNotificationsEnabled &&
         _notificationService.areNotificationsAllowed()) {
       await _notificationManager.startHourlyNotifications(selectedStationId);
+      _startEmailNotifications();
+    } else {
+      debugPrint('Email scheduler inactive after schedule update.');
     }
 
     notifyListeners();
@@ -164,11 +184,53 @@ class NotificationSchedulerService extends ChangeNotifier {
     return baseLevel + variation;
   }
 
+  void _startEmailNotifications() {
+    _stopEmailNotifications();
+
+    _emailTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
+      final station = _notificationService.getSelectedStation();
+      final recipientEmail = _authService.currentUser?.email;
+
+      if (station == null || recipientEmail == null || recipientEmail.isEmpty) {
+        debugPrint('Email scheduler stopping: missing station or user email.');
+        timer.cancel();
+        _emailTimer = null;
+        return;
+      }
+
+      try {
+        await _emailNotificationService.sendTestEmail(
+          station: station,
+          recipientEmail: recipientEmail,
+        );
+        debugPrint(
+          'Email scheduler sent update for ${station.name} to $recipientEmail',
+        );
+      } catch (e, stackTrace) {
+        debugPrint('Email scheduler failed: $e\n$stackTrace');
+        debugPrint('Stopping email scheduler due to error.');
+        timer.cancel();
+        _emailTimer = null;
+      }
+    });
+
+    debugPrint('Email scheduler active (interval: 1 minute for testing).');
+  }
+
+  void _stopEmailNotifications() {
+    if (_emailTimer != null) {
+      debugPrint('Email scheduler stopped.');
+    }
+    _emailTimer?.cancel();
+    _emailTimer = null;
+  }
+
   /// Clean up resources
   @override
   void dispose() {
     _notificationService.removeListener(_onSettingsChanged);
     _thresholdCheckTimer?.cancel();
+    _stopEmailNotifications();
     _notificationManager.dispose();
     super.dispose();
   }

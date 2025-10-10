@@ -47,13 +47,14 @@ void main() async {
   // Initialize notification services
   final notificationService = NotificationService();
   final notificationManager = NotificationManager();
+  final emailNotificationService = EmailNotificationService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,
     notificationManager: notificationManager,
+    emailNotificationService: emailNotificationService,
+    authService: authService,
   );
   await notificationScheduler.initialize();
-
-  final emailNotificationService = EmailNotificationService();
 
   runApp(
     MultiProvider(
