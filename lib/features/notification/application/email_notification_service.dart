@@ -1,7 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
-import 'package:marikina_flood_forecast/features/notification/domain/notification_model.dart';
 import 'package:marikina_flood_forecast/features/notification/domain/station_model.dart';
 import 'package:marikina_flood_forecast/services/water_api_client.dart';
 import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
@@ -279,12 +279,11 @@ class EmailNotificationException implements Exception {
 }
 
 class EmailConfigurationException extends EmailNotificationException {
-  EmailConfigurationException(String message, [Object? cause])
-      : super(message, cause);
+  EmailConfigurationException(super.message, [super.cause]);
 }
 
 class EmailSendException extends EmailNotificationException {
-  EmailSendException(String message, [Object? cause]) : super(message, cause);
+  EmailSendException(super.message, [super.cause]);
 }
 
 class ForecastSnapshot {
