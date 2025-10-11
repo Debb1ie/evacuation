@@ -2,6 +2,11 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        rootProject.findProject(":background_fetch")?.let { backgroundFetchProject ->
+            maven {
+                url = backgroundFetchProject.file("libs").toURI()
+            }
+        }
     }
 }
 
