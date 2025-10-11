@@ -216,19 +216,27 @@ serve(async (request) => {
 
     for (const preference of preferences) {
       try {
+        console.log(`Processing user ${preference.user_id} <${preference.email}> for station ${preference.station_id}`);
         const prediction = await fetchPrediction(preference.station_id);
         if (!prediction) {
-          results[preference.user_id] = "No prediction for station";
+          const message = "No prediction for station";
+          console.warn(`User ${preference.user_id}: ${message}`);
+          results[preference.user_id] = message;
           continue;
         }
 
         await sendEmail(preference, prediction);
-        results[preference.user_id] = "Email sent";
+        const successMessage = `Email sent to ${preference.email}`;
+        console.log(`User ${preference.user_id}: ${successMessage}`);
+        results[preference.user_id] = successMessage;
       } catch (err) {
-        console.error(`Failed to send email for user ${preference.user_id}:`, err);
-        results[preference.user_id] = `Error: ${(err as Error).message}`;
+        const errorMessage = `Error: ${(err as Error).message}`;
+        console.error(`Failed to send email for user ${preference.user_id} <${preference.email}>:`, err);
+        results[preference.user_id] = errorMessage;
       }
     }
+
+    console.log("Hourly email run complete", results);
 
     return new Response(JSON.stringify({ ok: true, results }), {
       headers: { "Content-Type": "application/json" },
