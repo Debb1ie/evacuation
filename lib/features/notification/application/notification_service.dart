@@ -30,7 +30,6 @@ class NotificationService extends ChangeNotifier {
       systemNotificationsEnabled: prefs.getBool('system_notifications') ?? true,
       emailNotificationsEnabled: prefs.getBool('email_notifications') ?? false,
       pushNotificationsEnabled: prefs.getBool('push_notifications') ?? true,
-      smsNotificationsEnabled: prefs.getBool('sms_notifications') ?? false,
       selectedStationId: prefs.getString(_selectedStationKey),
       soundEnabled: prefs.getBool('sound_enabled') ?? true,
       vibrationEnabled: prefs.getBool('vibration_enabled') ?? true,
@@ -52,7 +51,6 @@ class NotificationService extends ChangeNotifier {
     await prefs.setBool('system_notifications', newSettings.systemNotificationsEnabled);
     await prefs.setBool('email_notifications', newSettings.emailNotificationsEnabled);
     await prefs.setBool('push_notifications', newSettings.pushNotificationsEnabled);
-    await prefs.setBool('sms_notifications', newSettings.smsNotificationsEnabled);
     await prefs.setBool('sound_enabled', newSettings.soundEnabled);
     await prefs.setBool('vibration_enabled', newSettings.vibrationEnabled);
     if (newSettings.selectedSoundUri != null) {
@@ -111,7 +109,6 @@ class NotificationService extends ChangeNotifier {
     bool? systemNotificationsEnabled,
     bool? emailNotificationsEnabled,
     bool? pushNotificationsEnabled,
-    bool? smsNotificationsEnabled,
     String? selectedStationId,
     bool? soundEnabled,
     bool? vibrationEnabled,
@@ -125,7 +122,6 @@ class NotificationService extends ChangeNotifier {
       systemNotificationsEnabled: systemNotificationsEnabled,
       emailNotificationsEnabled: emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled,
-      smsNotificationsEnabled: smsNotificationsEnabled,
       selectedStationId: selectedStationId,
       soundEnabled: soundEnabled,
       vibrationEnabled: vibrationEnabled,
@@ -178,9 +174,6 @@ class NotificationService extends ChangeNotifier {
     if (_settings.emailNotificationsEnabled) {
       methods.add(NotificationDeliveryMethod.email);
     }
-    if (_settings.smsNotificationsEnabled) {
-      methods.add(NotificationDeliveryMethod.sms);
-    }
 
     return methods;
   }
@@ -189,8 +182,7 @@ class NotificationService extends ChangeNotifier {
 /// Delivery methods for notifications
 enum NotificationDeliveryMethod {
   push('Push Notification'),
-  email('Email'),
-  sms('SMS');
+  email('Email');
 
   const NotificationDeliveryMethod(this.displayName);
   final String displayName;

@@ -13,7 +13,6 @@ class SettingsViewModel extends ChangeNotifier {
 
   // Notification Settings
   bool _emailAlerts = true;
-  bool _smsAlerts = false;
   bool _pushNotifications = true;
 
   // Measurement Units
@@ -31,7 +30,6 @@ class SettingsViewModel extends ChangeNotifier {
 
   // Notifications
   bool get emailAlerts => _emailAlerts;
-  bool get smsAlerts => _smsAlerts;
   bool get pushNotifications => _pushNotifications;
 
   // Measurement Units
@@ -55,12 +53,6 @@ class SettingsViewModel extends ChangeNotifier {
 
   void setEmailAlerts(bool value) {
     _emailAlerts = value;
-    _saveSettings();
-    notifyListeners();
-  }
-
-  void setSmsAlerts(bool value) {
-    _smsAlerts = value;
     _saveSettings();
     notifyListeners();
   }
@@ -152,7 +144,6 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> _saveSettings() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('emailAlerts', _emailAlerts);
-    await prefs.setBool('smsAlerts', _smsAlerts);
     await prefs.setBool('pushNotifications', _pushNotifications);
     await prefs.setString('temperatureUnit', _temperatureUnit.name);
     await prefs.setString('windSpeedUnit', _windSpeedUnit.name);
@@ -168,7 +159,6 @@ class SettingsViewModel extends ChangeNotifier {
 
     // Load Notification Settings
     _emailAlerts = prefs.getBool('emailAlerts') ?? _emailAlerts;
-    _smsAlerts = prefs.getBool('smsAlerts') ?? _smsAlerts;
     _pushNotifications = prefs.getBool('pushNotifications') ?? _pushNotifications;
 
     // Load Measurement Units

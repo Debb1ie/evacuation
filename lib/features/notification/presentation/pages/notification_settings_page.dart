@@ -123,15 +123,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                         emailNotificationsEnabled: value,
                       ),
                     ),
-                    _buildSwitchTile(
-                      title: 'SMS Alerts',
-                      subtitle: const Text('Receive text message alerts'),
-                      value: settings.smsNotificationsEnabled,
-                      onChanged: (value) => _updateSetting(
-                        context,
-                        smsNotificationsEnabled: value,
-                      ),
-                    ),
                   ],
                 ),
 
@@ -376,7 +367,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     bool? criticalAlertsEnabled,
     bool? emailNotificationsEnabled,
     bool? pushNotificationsEnabled,
-    bool? smsNotificationsEnabled,
     String? selectedStationId,
     bool? soundEnabled,
     bool? vibrationEnabled,
@@ -387,7 +377,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       criticalAlertsEnabled: criticalAlertsEnabled,
       emailNotificationsEnabled: emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled,
-      smsNotificationsEnabled: smsNotificationsEnabled,
       selectedStationId: selectedStationId,
       soundEnabled: soundEnabled,
       vibrationEnabled: vibrationEnabled,

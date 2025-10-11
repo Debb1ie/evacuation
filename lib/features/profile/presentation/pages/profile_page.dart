@@ -32,7 +32,6 @@ class ProfilePage extends StatelessWidget {
                 ),
                 SettingsToggleTile(
                   title: 'SMS Alerts',
-                  value: model.smsAlerts,
                   onChanged: model.setSmsAlerts,
                 ),
                 SettingsToggleTile(
