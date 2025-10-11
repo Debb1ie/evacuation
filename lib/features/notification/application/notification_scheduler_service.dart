@@ -204,6 +204,16 @@ class NotificationSchedulerService extends ChangeNotifier {
     return baseLevel + variation;
   }
 
+  Future<void> runBackgroundTick() async {
+    final selectedStationId = _notificationService.selectedStationId;
+    if (selectedStationId != null &&
+        _notificationService.settings.hourlyUpdatesEnabled) {
+      await _notificationManager.sendHourlyUpdateNotification(selectedStationId);
+    }
+
+    await _checkThresholds();
+  }
+
   void _startEmailNotifications() {
     _stopEmailNotifications();
 

@@ -19,6 +19,55 @@ import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
 import 'features/dashboard/application/river_prediction_provider.dart';
 import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
+import 'package:flutter_background_fetch/flutter_background_fetch.dart';
+
+const backgroundFetchTaskId = 'hydrocast_bg_fetch_task';
+
+Future<void> _configureBackgroundFetch() async {
+  await FlutterBackgroundFetch.configure(
+    BackgroundFetchConfig(
+      minimumFetchInterval: 1,
+      stopOnTerminate: false,
+      enableHeadless: true,
+      startOnBoot: true,
+      forceAlarmManager: false,
+      requiredNetworkType: NetworkType.ANY,
+      requiresBatteryNotLow: false,
+      requiresCharging: false,
+      requiresStorageNotLow: false,
+      requiresDeviceIdle: false,
+    ),
+    _onBackgroundFetch,
+    _onBackgroundFetchTimeout,
+  );
+
+  await FlutterBackgroundFetch.start();
+}
+
+Future<void> _onBackgroundFetch(String taskId) async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
+  final notificationService = NotificationService();
+  final notificationManager = NotificationManager();
+  final emailNotificationService = EmailNotificationService();
+  final notificationScheduler = NotificationSchedulerService(
+    notificationService: notificationService,
+    notificationManager: notificationManager,
+    emailNotificationService: emailNotificationService,
+    authService: authService,
+  );
+
+  await notificationScheduler.initialize();
+  await notificationScheduler.runBackgroundTick();
+
+  FlutterBackgroundFetch.finish(taskId);
+}
+
+void _onBackgroundFetchTimeout(String taskId) {
+  FlutterBackgroundFetch.finish(taskId);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +105,8 @@ void main() async {
   );
   await notificationScheduler.initialize();
   await notificationScheduler.start();
+
+  await _configureBackgroundFetch();
 
   runApp(
     MultiProvider(
