@@ -82,7 +82,11 @@ class NotificationManager {
     stopHourlyNotifications(); // Stop any existing timer
 
     _hourlyTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
-      await sendHourlyUpdateNotification(stationId);
+      try {
+        await sendHourlyUpdateNotification(stationId);
+      } catch (e, stackTrace) {
+        debugPrint('Hourly notification tick failed for $stationId: $e\n$stackTrace');
+      }
     });
   }
 
@@ -93,24 +97,33 @@ class NotificationManager {
   }
 
   Future<Map<String, dynamic>> _buildForecast(String stationId) async {
-    final prediction = await _riverPredictionApiClient.getStationPrediction(stationId);
-    if (prediction == null) {
+    try {
+      final prediction = await _riverPredictionApiClient.getStationPrediction(stationId);
+      if (prediction == null) {
+        return {
+          'nextHour': null,
+          'insight': 'Forecast unavailable. Will retry later.',
+          'status': 'Unknown',
+        };
+      }
+
+      final nextHour = prediction.getPrediction('1h');
+      final insight = _buildForecastInsight(nextHour, prediction.alertLevels);
+      final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
+
+      return {
+        'nextHour': nextHour,
+        'insight': insight,
+        'status': status,
+      };
+    } catch (e, stackTrace) {
+      debugPrint('Failed to fetch forecast for $stationId: $e\n$stackTrace');
       return {
         'nextHour': null,
-        'insight': 'Forecast unavailable. Will retry later.',
+        'insight': 'Forecast unavailable due to a connection issue. Monitoring continues.',
         'status': 'Unknown',
       };
     }
-
-    final nextHour = prediction.getPrediction('1h');
-    final insight = _buildForecastInsight(nextHour, prediction.alertLevels);
-    final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
-
-    return {
-      'nextHour': nextHour,
-      'insight': insight,
-      'status': status,
-    };
   }
 
   String _buildForecastInsight(double? nextHour, Map<String, double> alertLevels) {
@@ -186,33 +199,37 @@ class NotificationManager {
   }
 
   Future<void> sendHourlyUpdateNotification(String stationId, {String? androidSoundUri}) async {
-    final station = StationList.getStationById(stationId);
-    if (station == null) return;
+    try {
+      final station = StationList.getStationById(stationId);
+      if (station == null) return;
 
-    final waterLevel = await _getCurrentWaterLevel(stationId);
-    final forecastData = await _buildForecast(stationId);
-    final forecastLevel = forecastData['nextHour'] as double?;
-    final forecastInsight = forecastData['insight'] as String;
-    final forecastStatus = forecastData['status'] as String;
+      final waterLevel = await _getCurrentWaterLevel(stationId);
+      final forecastData = await _buildForecast(stationId);
+      final forecastLevel = forecastData['nextHour'] as double?;
+      final forecastInsight = forecastData['insight'] as String;
+      final forecastStatus = forecastData['status'] as String;
 
-    final notification = NotificationModel(
-      id: 'hourly_${DateTime.now().millisecondsSinceEpoch}',
-      title: '🌊 HydroCast Water Level Update',
-      message: _composeNotificationBody(
-        station,
-        waterLevel,
-        forecastLevel,
-        forecastInsight,
-        forecastStatus,
-      ),
-      type: NotificationType.hourlyUpdate,
-      priority: NotificationPriority.normal,
-      timestamp: DateTime.now(),
-      stationId: stationId,
-      waterLevel: waterLevel,
-    );
+      final notification = NotificationModel(
+        id: 'hourly_${DateTime.now().millisecondsSinceEpoch}',
+        title: '🌊 HydroCast Water Level Update',
+        message: _composeNotificationBody(
+          station,
+          waterLevel,
+          forecastLevel,
+          forecastInsight,
+          forecastStatus,
+        ),
+        type: NotificationType.hourlyUpdate,
+        priority: NotificationPriority.normal,
+        timestamp: DateTime.now(),
+        stationId: stationId,
+        waterLevel: waterLevel,
+      );
 
-    await showNotification(notification, androidSoundUri: androidSoundUri);
+      await showNotification(notification, androidSoundUri: androidSoundUri);
+    } catch (e, stackTrace) {
+      debugPrint('Failed to send hourly notification for $stationId: $e\n$stackTrace');
+    }
   }
 
   Future<Map<String, dynamic>?> _checkForecastForThresholds(StationModel station) async {
