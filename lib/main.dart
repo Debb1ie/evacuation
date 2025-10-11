@@ -19,12 +19,12 @@ import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
 import 'features/dashboard/application/river_prediction_provider.dart';
 import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
-import 'package:flutter_background_fetch/flutter_background_fetch.dart';
+import 'package:background_fetch/background_fetch.dart';
 
 const backgroundFetchTaskId = 'hydrocast_bg_fetch_task';
 
 Future<void> _configureBackgroundFetch() async {
-  await FlutterBackgroundFetch.configure(
+  await BackgroundFetch.configure(
     BackgroundFetchConfig(
       minimumFetchInterval: 1,
       stopOnTerminate: false,
@@ -41,7 +41,7 @@ Future<void> _configureBackgroundFetch() async {
     _onBackgroundFetchTimeout,
   );
 
-  await FlutterBackgroundFetch.start();
+  await BackgroundFetch.start();
 }
 
 Future<void> _onBackgroundFetch(String taskId) async {
@@ -62,11 +62,11 @@ Future<void> _onBackgroundFetch(String taskId) async {
   await notificationScheduler.initialize();
   await notificationScheduler.runBackgroundTick();
 
-  FlutterBackgroundFetch.finish(taskId);
+  BackgroundFetch.finish(taskId);
 }
 
 void _onBackgroundFetchTimeout(String taskId) {
-  FlutterBackgroundFetch.finish(taskId);
+  BackgroundFetch.finish(taskId);
 }
 
 void main() async {

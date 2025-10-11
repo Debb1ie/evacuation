@@ -1173,7 +1173,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-  flutter_background_fetch:
+  background_fetch:
     dependency: "direct main"
     description:
       path: "."
