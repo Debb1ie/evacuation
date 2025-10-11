@@ -52,6 +52,7 @@ Future<void> _onBackgroundFetch(String taskId) async {
   final notificationService = NotificationService();
   final notificationManager = NotificationManager();
   final emailNotificationService = EmailNotificationService();
+  final notificationPermissionsService = NotificationPermissionsService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,
     notificationManager: notificationManager,
@@ -132,6 +133,7 @@ void main() async {
         ),
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
+        ChangeNotifierProvider.value(value: notificationPermissionsService),
         ChangeNotifierProvider.value(value: notificationScheduler),
         Provider.value(value: emailNotificationService),
         // River prediction provider

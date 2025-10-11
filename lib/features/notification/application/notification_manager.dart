@@ -19,6 +19,7 @@ class NotificationManager {
 
   Timer? _hourlyTimer;
   bool _isInitialized = false;
+  final Map<String, Map<String, dynamic>> _lastForecasts = {};
 
   // Map notification station IDs to PAGASA obscd codes
   static const Map<String, String> _stationIdToObscd = {
@@ -97,33 +98,56 @@ class NotificationManager {
   }
 
   Future<Map<String, dynamic>> _buildForecast(String stationId) async {
-    try {
-      final prediction = await _riverPredictionApiClient.getStationPrediction(stationId);
-      if (prediction == null) {
-        return {
-          'nextHour': null,
-          'insight': 'Forecast unavailable. Will retry later.',
-          'status': 'Unknown',
+    const int maxAttempts = 3;
+    const Duration backoffStep = Duration(seconds: 2);
+    dynamic lastError;
+
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        final prediction = await _riverPredictionApiClient.getStationPrediction(stationId);
+        if (prediction == null) {
+          return {
+            'nextHour': null,
+            'insight': 'Forecast unavailable. Will retry later.',
+            'status': 'Unknown',
+          };
+        }
+
+        final nextHour = prediction.getPrediction('1h');
+        final insight = _buildForecastInsight(nextHour, prediction.alertLevels);
+        final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
+
+        final result = {
+          'nextHour': nextHour,
+          'insight': insight,
+          'status': status,
         };
+        _lastForecasts[stationId] = result;
+        return result;
+      } catch (e, stackTrace) {
+        lastError = e;
+        debugPrint('Failed to fetch forecast for $stationId (attempt ${attempt + 1}/$maxAttempts): $e\n$stackTrace');
+        if (attempt < maxAttempts - 1) {
+          await Future.delayed(backoffStep * (attempt + 1));
+        }
       }
-
-      final nextHour = prediction.getPrediction('1h');
-      final insight = _buildForecastInsight(nextHour, prediction.alertLevels);
-      final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
-
-      return {
-        'nextHour': nextHour,
-        'insight': insight,
-        'status': status,
-      };
-    } catch (e, stackTrace) {
-      debugPrint('Failed to fetch forecast for $stationId: $e\n$stackTrace');
-      return {
-        'nextHour': null,
-        'insight': 'Forecast unavailable due to a connection issue. Monitoring continues.',
-        'status': 'Unknown',
-      };
     }
+
+    final fallback = _lastForecasts[stationId];
+    if (fallback != null) {
+      debugPrint('Using cached forecast for $stationId due to repeated failures: $lastError');
+      return fallback;
+    }
+
+    return _forecastUnavailablePayload();
+  }
+
+  Map<String, dynamic> _forecastUnavailablePayload() {
+    return {
+      'nextHour': null,
+      'insight': 'Forecast unavailable due to a connection issue. Monitoring continues.',
+      'status': 'Unknown',
+    };
   }
 
   String _buildForecastInsight(double? nextHour, Map<String, double> alertLevels) {

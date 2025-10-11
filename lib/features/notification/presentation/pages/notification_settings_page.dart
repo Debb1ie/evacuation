@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:go_router/go_router.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
 import '../../application/email_notification_service.dart';
+import '../../application/notification_permissions_service.dart';
 import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
@@ -29,6 +29,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     // Load settings when page opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<NotificationService>().loadSettings();
+      context.read<NotificationPermissionsService>().checkPermissions();
     });
   }
 
@@ -40,8 +41,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         backgroundColor: Theme.of(context).primaryColor,
         foregroundColor: Colors.white,
       ),
-      body: Consumer<NotificationService>(
-        builder: (context, notificationService, child) {
+      body: Consumer2<NotificationService, NotificationPermissionsService>(
+        builder: (context, notificationService, permissionService, child) {
           final settings = notificationService.settings;
           final selectedStation = notificationService.getSelectedStation();
 
@@ -57,7 +58,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   children: [
                     _buildSwitchTile(
                       title: 'Hourly Updates',
-                      subtitle: 'Receive water level updates every hour',
+                      subtitle: const Text('Receive water level updates every hour'),
                       value: settings.hourlyUpdatesEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -82,16 +83,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   children: [
                     _buildSwitchTile(
                       title: 'Critical Flood Warnings',
-                      subtitle: 'Alerts when water levels reach critical thresholds',
+                      subtitle: const Text('Alerts when water levels reach critical thresholds'),
                       value: settings.criticalAlertsEnabled,
                       onChanged: (value) => _updateSetting(
-                          context,
-                          criticalAlertsEnabled: value,
+                        context,
+                        criticalAlertsEnabled: value,
                       ),
                     ),
                     _buildSwitchTile(
                       title: 'Flash Flood Alerts',
-                      subtitle: 'Immediate alerts for sudden flood events',
+                      subtitle: const Text('Immediate alerts for sudden flood events'),
                       value: settings.warningAlertsEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -108,18 +109,14 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   context,
                   title: '📱 Delivery Methods',
                   children: [
-                    _buildSwitchTile(
-                      title: 'Push Notifications',
-                      subtitle: 'Receive notifications on this device',
-                      value: settings.pushNotificationsEnabled,
-                      onChanged: (value) => _updateSetting(
-                        context,
-                        pushNotificationsEnabled: value,
-                      ),
+                    _buildPushToggle(
+                      context,
+                      settings: settings,
+                      permissionService: permissionService,
                     ),
                     _buildSwitchTile(
                       title: 'Email Notifications',
-                      subtitle: 'Receive alerts via email',
+                      subtitle: const Text('Receive alerts via email'),
                       value: settings.emailNotificationsEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -128,7 +125,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     ),
                     _buildSwitchTile(
                       title: 'SMS Alerts',
-                      subtitle: 'Receive text message alerts',
+                      subtitle: const Text('Receive text message alerts'),
                       value: settings.smsNotificationsEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -158,7 +155,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     ),
                     _buildSwitchTile(
                       title: 'Vibration',
-                      subtitle: 'Vibrate on notifications',
+                      subtitle: const Text('Vibrate on notifications'),
                       value: settings.vibrationEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -267,13 +264,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
 
   Widget _buildSwitchTile({
     required String title,
-    required String subtitle,
+    required Widget subtitle,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    required ValueChanged<bool>? onChanged,
   }) {
     return SwitchListTile(
       title: Text(title),
-      subtitle: Text(subtitle),
+      subtitle: subtitle,
       value: value,
       onChanged: onChanged,
       activeColor: Theme.of(context).primaryColor,
@@ -389,11 +386,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     }
 
     // Ensure system notification permission is granted
-    final permissionStatus = await Permission.notification.request();
-    if (!permissionStatus.isGranted) {
-      if (permissionStatus.isPermanentlyDenied) {
-        await openAppSettings();
-      }
+    final permissionsService = context.read<NotificationPermissionsService>();
+    final granted = await permissionsService.requestNotificationPermission();
+    if (!granted) {
+      await permissionsService.openAppSettings();
       return;
     }
 
