@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Service for managing notification settings and preferences
 class NotificationService extends ChangeNotifier {
@@ -12,6 +13,8 @@ class NotificationService extends ChangeNotifier {
   String? _selectedStationId;
   static const _kSelectedSoundUriKey = 'selected_sound_uri';
   static const _kSelectedSoundTitleKey = 'selected_sound_title';
+
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   NotificationSettings get settings => _settings;
   String? get selectedStationId => _selectedStationId;
@@ -65,11 +68,37 @@ class NotificationService extends ChangeNotifier {
 
     if (newSettings.selectedStationId != null) {
       await prefs.setString(_selectedStationKey, newSettings.selectedStationId!);
+    } else {
+      await prefs.remove(_selectedStationKey);
     }
 
     _settings = newSettings;
     _selectedStationId = newSettings.selectedStationId;
+
+    await _syncWithSupabase();
     notifyListeners();
+  }
+
+  Future<void> _syncWithSupabase() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+
+    final payload = {
+      'user_id': user.id,
+      'email': user.email,
+      'station_id': _selectedStationId,
+      'hourly_enabled': _settings.hourlyUpdatesEnabled,
+      'email_enabled': _settings.emailNotificationsEnabled,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    final response = await _supabase
+        .from('notification_preferences')
+        .upsert(payload, onConflict: 'user_id');
+
+    if (response.error != null) {
+      debugPrint('Failed to sync notification preferences: ${response.error?.message}');
+    }
   }
 
   /// Update specific setting
