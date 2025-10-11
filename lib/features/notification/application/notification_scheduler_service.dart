@@ -6,6 +6,7 @@ import 'package:marikina_flood_forecast/features/notification/application/email_
 import 'notification_manager.dart';
 import 'notification_service.dart';
 import '../domain/station_model.dart';
+import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
 
 /// Service for scheduling and coordinating notifications
 class NotificationSchedulerService extends ChangeNotifier {
@@ -13,6 +14,7 @@ class NotificationSchedulerService extends ChangeNotifier {
   final NotificationManager _notificationManager;
   final EmailNotificationService _emailNotificationService;
   final AuthService _authService;
+  final RiverPredictionApiClient _riverPredictionApiClient = RiverPredictionApiClient();
 
   Timer? _thresholdCheckTimer;
   Timer? _emailTimer;
@@ -74,6 +76,9 @@ class NotificationSchedulerService extends ChangeNotifier {
         _notificationService.settings.emailNotificationsEnabled) {
       await _notificationManager.startHourlyNotifications(selectedStationId);
       _startEmailNotifications();
+    } else if (selectedStationId != null &&
+        _notificationService.settings.hourlyUpdatesEnabled) {
+      await _notificationManager.startHourlyNotifications(selectedStationId);
     } else {
       debugPrint('Email scheduler not started: $selectedStationId, hourly=${_notificationService.settings.hourlyUpdatesEnabled}, email=${_notificationService.settings.emailNotificationsEnabled}');
       _stopEmailNotifications();
@@ -82,7 +87,6 @@ class NotificationSchedulerService extends ChangeNotifier {
 
   /// Start monitoring water level thresholds
   void _startThresholdMonitoring() {
-    // Check thresholds every 5 minutes
     _thresholdCheckTimer = Timer.periodic(const Duration(minutes: 5), (timer) async {
       await _checkThresholds();
     });
@@ -90,20 +94,36 @@ class NotificationSchedulerService extends ChangeNotifier {
 
   /// Check water level thresholds for all stations
   Future<void> _checkThresholds() async {
-    if (!_notificationService.settings.warningAlertsEnabled &&
-        !_notificationService.settings.criticalAlertsEnabled) {
+    final selectedStationId = _notificationService.selectedStationId;
+    if (selectedStationId == null) {
       return;
     }
 
-    // This would normally fetch real water level data
-    // For now, we'll simulate threshold checking
-    final stations = StationList.getActiveStations();
+    final station = StationList.getStationById(selectedStationId);
+    if (station == null) return;
 
-    for (final station in stations) {
-      final waterLevel = await _getCurrentWaterLevel(station.id);
-      if (waterLevel != null) {
-        await _checkStationThresholds(station, waterLevel);
-      }
+    final prediction = await _riverPredictionApiClient.getStationPrediction(station.id);
+    if (prediction == null) return;
+
+    final nextHour = prediction.getPrediction('1h');
+    if (nextHour == null) return;
+
+    final criticalLevel = prediction.alertLevels['critical'];
+    final alarmLevel = prediction.alertLevels['alarm'];
+    final alertLevel = prediction.alertLevels['alert'];
+
+    if (criticalLevel != null && nextHour >= criticalLevel) {
+      await _notificationManager.sendCriticalNotification(station.id, nextHour);
+      return;
+    }
+
+    if (alarmLevel != null && nextHour >= alarmLevel) {
+      await _notificationManager.sendWarningNotification(station.id, nextHour);
+      return;
+    }
+
+    if (alertLevel != null && nextHour >= alertLevel) {
+      await _notificationManager.sendWarningNotification(station.id, nextHour);
     }
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
 import 'package:marikina_flood_forecast/services/water_api_client.dart';
+import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
 
 /// Service for managing notification scheduling and delivery
 class NotificationManager {
@@ -13,6 +14,8 @@ class NotificationManager {
 
   final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
+
+  final RiverPredictionApiClient _riverPredictionApiClient = RiverPredictionApiClient();
 
   Timer? _hourlyTimer;
   bool _isInitialized = false;
@@ -78,7 +81,7 @@ class NotificationManager {
   Future<void> startHourlyNotifications(String stationId) async {
     stopHourlyNotifications(); // Stop any existing timer
 
-    _hourlyTimer = Timer.periodic(const Duration(hours: 1), (timer) async {
+    _hourlyTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
       await sendHourlyUpdateNotification(stationId);
     });
   }
@@ -89,18 +92,119 @@ class NotificationManager {
     _hourlyTimer = null;
   }
 
-  /// Send hourly water level update notification
+  Future<Map<String, dynamic>> _buildForecast(String stationId) async {
+    final prediction = await _riverPredictionApiClient.getStationPrediction(stationId);
+    if (prediction == null) {
+      return {
+        'nextHour': null,
+        'insight': 'Forecast unavailable. Will retry later.',
+        'status': 'Unknown',
+      };
+    }
+
+    final nextHour = prediction.getPrediction('1h');
+    final insight = _buildForecastInsight(nextHour, prediction.alertLevels);
+    final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
+
+    return {
+      'nextHour': nextHour,
+      'insight': insight,
+      'status': status,
+    };
+  }
+
+  String _buildForecastInsight(double? nextHour, Map<String, double> alertLevels) {
+    if (nextHour == null) {
+      return 'Next-hour forecast unavailable. Monitoring continues.';
+    }
+
+    final alert = alertLevels['alert'];
+    final alarm = alertLevels['alarm'];
+    final critical = alertLevels['critical'];
+
+    if (critical != null && nextHour >= critical) {
+      return 'Forecast exceeds CRITICAL threshold. Immediate evacuation preparations recommended.';
+    }
+
+    if (alarm != null && nextHour >= alarm) {
+      return 'Forecast reaches ALARM level. High risk of severe flooding—monitor closely.';
+    }
+
+    if (alert != null && nextHour >= alert) {
+      return 'Forecast meets ALERT threshold. Expect elevated water levels; prepare accordingly.';
+    }
+
+    if (alert != null) {
+      final gap = alert - nextHour;
+      if (gap <= 0.3) {
+        return 'Forecast remains below alert threshold but is within ${gap.toStringAsFixed(2)} m—stay vigilant.';
+      }
+      if (gap <= 0.6) {
+        return 'Forecast is ${gap.toStringAsFixed(2)} m below alert threshold. Continue monitoring conditions.';
+      }
+      return 'Forecast is safely below alert threshold. No immediate risk expected in the next hour.';
+    }
+
+    return 'Forecast remains below known thresholds for the next hour.';
+  }
+
+  String _deriveStatusFromForecast(double? nextHour, Map<String, double> alertLevels) {
+    if (nextHour == null) return 'Status: Unknown';
+    final alert = alertLevels['alert'];
+    final alarm = alertLevels['alarm'];
+    final critical = alertLevels['critical'];
+
+    if (critical != null && nextHour >= critical) {
+      return 'Status: Critical';
+    }
+    if (alarm != null && nextHour >= alarm) {
+      return 'Status: Alarm';
+    }
+    if (alert != null && nextHour >= alert) {
+      return 'Status: Alert';
+    }
+    return 'Status: Normal';
+  }
+
+  String _composeNotificationBody(
+    StationModel station,
+    double? waterLevel,
+    double? forecast,
+    String forecastInsight,
+    String status,
+  ) {
+    final levelString = waterLevel != null ? '${waterLevel.toStringAsFixed(2)} m' : 'N/A';
+    final forecastString = forecast != null ? '${forecast.toStringAsFixed(2)} m' : 'N/A';
+    final timeString = _formatTime(DateTime.now());
+
+    return '📍 Station: ${station.name}\n'
+        '⏰ Time: $timeString\n'
+        '📏 Current Level: $levelString\n'
+        '📊 Next 1h Forecast: $forecastString\n'
+        '$status\n'
+        '📝 $forecastInsight';
+  }
+
   Future<void> sendHourlyUpdateNotification(String stationId, {String? androidSoundUri}) async {
     final station = StationList.getStationById(stationId);
     if (station == null) return;
 
-    // Get current water level (this would normally come from your API)
     final waterLevel = await _getCurrentWaterLevel(stationId);
+    final forecastData = await _buildForecast(stationId);
+    final forecastLevel = forecastData['nextHour'] as double?;
+    final forecastInsight = forecastData['insight'] as String;
+    final forecastStatus = forecastData['status'] as String;
 
     final notification = NotificationModel(
       id: 'hourly_${DateTime.now().millisecondsSinceEpoch}',
       title: '🌊 HydroCast Water Level Update',
-      message: _buildHourlyNotificationMessage(station, waterLevel),
+      message: _composeNotificationBody(
+        station,
+        waterLevel,
+        forecastLevel,
+        forecastInsight,
+        forecastStatus,
+      ),
       type: NotificationType.hourlyUpdate,
       priority: NotificationPriority.normal,
       timestamp: DateTime.now(),
@@ -111,27 +215,40 @@ class NotificationManager {
     await showNotification(notification, androidSoundUri: androidSoundUri);
   }
 
-  /// Build the message for hourly notification
-  String _buildHourlyNotificationMessage(StationModel station, double? waterLevel) {
-    final timeString = _formatTime(DateTime.now());
-    final levelString = waterLevel != null ? '${waterLevel.toStringAsFixed(1)}m' : 'N/A';
-    final status = station.getStatus(waterLevel);
+  Future<Map<String, dynamic>?> _checkForecastForThresholds(StationModel station) async {
+    final prediction = await _riverPredictionApiClient.getStationPrediction(station.id);
+    if (prediction == null) return null;
+    final nextHour = prediction.getPrediction('1h');
+    if (nextHour == null) return null;
 
-    return '📍 Station: ${station.name}\n'
-           '⏰ Time: $timeString\n'
-           '📏 Current Level: $levelString\n'
-           '📊 Status: ${status.displayName}';
+    final status = _deriveStatusFromForecast(nextHour, prediction.alertLevels);
+    return {
+      'forecast': nextHour,
+      'status': status,
+    };
   }
 
-  /// Send warning notification
+  String _buildWarningMessage(StationModel station, double waterLevel, String status) {
+    return '📍 Station: ${station.name}\n'
+        '🚨 WARNING LEVEL DETECTED\n'
+        '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
+        '$status\n'
+        '⚡ Status: Above Warning Threshold\n\n'
+        '🚨 Action: Monitor conditions closely\n'
+        '📞 Contact: Emergency Services';
+  }
+
   Future<void> sendWarningNotification(String stationId, double waterLevel) async {
     final station = StationList.getStationById(stationId);
     if (station == null) return;
 
+    final forecastData = await _checkForecastForThresholds(station) ?? {};
+    final status = forecastData['status'] as String? ?? 'Status: Alert';
+
     final notification = NotificationModel(
       id: 'warning_${DateTime.now().millisecondsSinceEpoch}',
       title: '⚠️ HydroCast Flood Warning',
-      message: _buildWarningNotificationMessage(station, waterLevel),
+      message: _buildWarningMessage(station, waterLevel, status),
       type: NotificationType.warningAlert,
       priority: NotificationPriority.high,
       timestamp: DateTime.now(),
@@ -148,19 +265,21 @@ class NotificationManager {
            '🚨 WARNING LEVEL DETECTED\n'
            '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
            '⚡ Status: Above Warning Threshold\n\n'
-           '🚨 Immediate Action Required\n'
+           '🚨 Action: Monitor conditions closely\n'
            '📞 Contact: Emergency Services';
   }
 
-  /// Send critical notification
   Future<void> sendCriticalNotification(String stationId, double waterLevel) async {
     final station = StationList.getStationById(stationId);
     if (station == null) return;
 
+    final forecastData = await _checkForecastForThresholds(station) ?? {};
+    final status = forecastData['status'] as String? ?? 'Status: Critical';
+
     final notification = NotificationModel(
       id: 'critical_${DateTime.now().millisecondsSinceEpoch}',
       title: '🚨 HydroCast Critical Alert',
-      message: _buildCriticalNotificationMessage(station, waterLevel),
+      message: _buildCriticalNotificationMessage(station, waterLevel, status),
       type: NotificationType.criticalAlert,
       priority: NotificationPriority.critical,
       timestamp: DateTime.now(),
@@ -172,13 +291,14 @@ class NotificationManager {
   }
 
   /// Build the message for critical notification
-  String _buildCriticalNotificationMessage(StationModel station, double waterLevel) {
+  String _buildCriticalNotificationMessage(StationModel station, double waterLevel, String status) {
     return '📍 Station: ${station.name}\n'
-           '💀 CRITICAL FLOOD LEVEL\n'
-           '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
-           '☠️ Status: Critical - Evacuate Now\n\n'
-           '🚨 EVACUATION ORDER\n'
-           '🚪 Leave immediately';
+        '💀 CRITICAL FLOOD LEVEL\n'
+        '📏 Current Level: ${waterLevel.toStringAsFixed(1)}m\n'
+        '$status\n'
+        '☠️ Status: Critical - Evacuate Now\n\n'
+        '🚨 EVACUATION ORDER\n'
+        '🚪 Leave immediately';
   }
 
   /// Show notification using the plugin

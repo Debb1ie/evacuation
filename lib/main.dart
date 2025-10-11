@@ -55,6 +55,7 @@ void main() async {
     authService: authService,
   );
   await notificationScheduler.initialize();
+  await notificationScheduler.start();
 
   runApp(
     MultiProvider(
