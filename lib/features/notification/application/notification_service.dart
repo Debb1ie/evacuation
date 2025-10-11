@@ -92,12 +92,14 @@ class NotificationService extends ChangeNotifier {
       'updated_at': DateTime.now().toIso8601String(),
     };
 
-    final response = await _supabase
-        .from('notification_preferences')
-        .upsert(payload, onConflict: 'user_id');
-
-    if (response.error != null) {
-      debugPrint('Failed to sync notification preferences: ${response.error?.message}');
+    try {
+      await _supabase
+          .from('notification_preferences')
+          .upsert(payload, onConflict: 'user_id');
+    } on PostgrestException catch (e) {
+      debugPrint('Failed to sync notification preferences: ${e.message}');
+    } catch (e) {
+      debugPrint('Unexpected error syncing notification preferences: $e');
     }
   }
 
