@@ -1177,11 +1177,11 @@ packages:
     dependency: "direct main"
     description:
       path: "background_fetch"
-      ref: "1.2.0"
-      resolved-ref: 55f4f0f4ca3bc423068b0077deb547d4e324c855
+      ref: "1.2.3"
+      resolved-ref: fd7f5ad5366929a745c1af956a39d3ba58232e85
       url: "https://github.com/transistorsoft/flutter_background_fetch.git"
     source: git
-    version: "1.2.0"
+    version: "1.2.3"
 sdks:
   dart: ">=3.9.0 <4.0.0"
   flutter: ">=3.35.0"
