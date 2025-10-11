@@ -50,7 +50,6 @@ dependencies:
     git:
       url: https://github.com/transistorsoft/flutter_background_fetch.git
       ref: 1.2.3
-      path: background_fetch
 
 dev_dependencies:
   flutter_test:

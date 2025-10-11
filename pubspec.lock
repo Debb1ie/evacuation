@@ -1176,7 +1176,7 @@ packages:
   background_fetch:
     dependency: "direct main"
     description:
-      path: "background_fetch"
+      path: "."
       ref: "1.2.3"
       resolved-ref: fd7f5ad5366929a745c1af956a39d3ba58232e85
       url: "https://github.com/transistorsoft/flutter_background_fetch.git"
