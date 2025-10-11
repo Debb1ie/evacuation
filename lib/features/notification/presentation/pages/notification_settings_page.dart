@@ -6,7 +6,6 @@ import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
 import '../../application/email_notification_service.dart';
 import '../../application/notification_permissions_service.dart';
-import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -166,7 +165,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     Text(
                       'Note: Notifications respect quiet hours (10:00 PM - 6:00 AM)',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                        color: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.color
+                            ?.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -268,12 +271,75 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     required bool value,
     required ValueChanged<bool>? onChanged,
   }) {
+    final theme = Theme.of(context);
     return SwitchListTile(
       title: Text(title),
       subtitle: subtitle,
       value: value,
       onChanged: onChanged,
-      activeColor: Theme.of(context).primaryColor,
+      activeThumbColor: theme.colorScheme.primary,
+      activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+    );
+  }
+
+  Widget _buildPushToggle(
+    BuildContext context, {
+    required NotificationSettings settings,
+    required NotificationPermissionsService permissionService,
+  }) {
+    final theme = Theme.of(context);
+    final notificationService = context.read<NotificationService>();
+    final isPermissionGranted = permissionService.notificationsPermission;
+    final bool value = isPermissionGranted && settings.pushNotificationsEnabled;
+
+    return SwitchListTile(
+      title: const Text('Push Notifications'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isPermissionGranted
+                ? 'Receive notifications on this device'
+                : 'Enable system notifications to receive alerts',
+          ),
+          if (!isPermissionGranted)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  await permissionService.openAppSettings();
+                  if (!mounted) return;
+                  await permissionService.checkPermissions();
+                  setState(() {});
+                },
+                child: const Text('Open system settings'),
+              ),
+            ),
+        ],
+      ),
+      value: value,
+      onChanged: (shouldEnable) async {
+        if (shouldEnable) {
+          if (!permissionService.notificationsPermission) {
+            final granted = await permissionService.requestNotificationPermission();
+            if (!granted) {
+              await permissionService.openAppSettings();
+              if (!mounted) return;
+              await permissionService.checkPermissions();
+              setState(() {});
+              return;
+            }
+          }
+          await notificationService.updateSetting(pushNotificationsEnabled: true);
+        } else {
+          await notificationService.updateSetting(pushNotificationsEnabled: false);
+        }
+
+        if (!mounted) return;
+        setState(() {});
+      },
+      activeThumbColor: theme.colorScheme.primary,
+      activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
     );
   }
 
@@ -388,10 +454,13 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     // Ensure system notification permission is granted
     final permissionsService = context.read<NotificationPermissionsService>();
     final granted = await permissionsService.requestNotificationPermission();
-    if (!granted) {
-      await permissionsService.openAppSettings();
-      return;
-    }
+      if (!granted) {
+        await permissionsService.openAppSettings();
+        if (!mounted) return;
+        await permissionsService.checkPermissions();
+        setState(() {});
+        return;
+      }
 
     // Send real-time water level notification for the selected station
     try {

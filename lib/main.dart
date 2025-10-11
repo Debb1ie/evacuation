@@ -11,6 +11,7 @@ import 'package:marikina_flood_forecast/features/profile/application/settings_vi
 import 'package:marikina_flood_forecast/features/notification/application/notification_service.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_manager.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_scheduler_service.dart';
+import 'package:marikina_flood_forecast/features/notification/application/notification_permissions_service.dart';
 import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -52,7 +53,6 @@ Future<void> _onBackgroundFetch(String taskId) async {
   final notificationService = NotificationService();
   final notificationManager = NotificationManager();
   final emailNotificationService = EmailNotificationService();
-  final notificationPermissionsService = NotificationPermissionsService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,
     notificationManager: notificationManager,
@@ -133,7 +133,7 @@ void main() async {
         ),
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
-        ChangeNotifierProvider.value(value: notificationPermissionsService),
+        ChangeNotifierProvider(create: (_) => NotificationPermissionsService()),
         ChangeNotifierProvider.value(value: notificationScheduler),
         Provider.value(value: emailNotificationService),
         // River prediction provider
