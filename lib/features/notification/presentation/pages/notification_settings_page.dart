@@ -6,6 +6,7 @@ import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
 import '../../application/email_notification_service.dart';
 import '../../application/notification_permissions_service.dart';
+import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
