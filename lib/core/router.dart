@@ -7,7 +7,6 @@ import 'package:marikina_flood_forecast/features/auth/presentation/pages/login_p
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/splash_page.dart';
 import 'package:marikina_flood_forecast/features/auth/presentation/pages/signup_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/measurement_units_page.dart';
-import 'package:marikina_flood_forecast/features/profile/presentation/pages/weather_info_page.dart';
 import 'package:marikina_flood_forecast/features/dashboard/presentation/pages/flood_forecast_page.dart';
 import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
 import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
@@ -97,11 +96,6 @@ final router = GoRouter(
       path: '/measurement-units',
       name: 'measurement-units',
       builder: (context, state) => const MeasurementUnitsPage(),
-    ),
-    GoRoute(
-      path: '/weather-info',
-      name: 'weather-info',
-      builder: (context, state) => const WeatherInfoPage(),
     ),
   ],
   // Handle invalid routes

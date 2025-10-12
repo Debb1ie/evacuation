@@ -11,6 +11,7 @@ import 'package:marikina_flood_forecast/features/profile/application/settings_vi
 import 'package:marikina_flood_forecast/features/notification/application/notification_service.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_manager.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_scheduler_service.dart';
+import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
 import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -18,7 +19,6 @@ import 'services/water_api_client.dart';
 import 'features/dashboard/application/water_level_provider.dart';
 import 'features/dashboard/application/forecast_provider.dart';
 import 'features/dashboard/application/river_prediction_provider.dart';
-import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,14 +29,13 @@ void main() async {
   } catch (e) {
     debugPrint('Could not load .env file: $e');
   }
-  
+
   await Supabase.initialize(
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
 
   // Initialize notification services
-
 
   final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
@@ -81,7 +80,6 @@ void main() async {
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
         ChangeNotifierProvider.value(value: notificationScheduler),
-        Provider.value(value: emailNotificationService),
         // River prediction provider
         ChangeNotifierProvider(
           create: (_) => RiverPredictionProvider(),

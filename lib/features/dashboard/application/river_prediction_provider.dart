@@ -13,16 +13,17 @@ class RiverPredictionProvider with ChangeNotifier {
   bool _isLoading = false;
   bool _isInitializing = false;
   String? _error;
-  
+
   // Comprehensive prediction cache for all stations and models
-  final Map<String, PredictionResponse> _predictionCache = {}; // Key: "modelType"
+  final Map<String, PredictionResponse> _predictionCache =
+      {}; // Key: "modelType"
   List<Station> _stations = [];
-  
+
   // Cache metadata
   DateTime? _lastUpdated;
   Timer? _refreshTimer;
   String _currentModelType = 'full';
-  
+
   // Preloading progress tracking
   int _totalPreloadTasks = 0;
   int _completedPreloadTasks = 0;
@@ -34,18 +35,21 @@ class RiverPredictionProvider with ChangeNotifier {
   List<Station> get stations => List.unmodifiable(_stations);
   DateTime? get lastUpdated => _lastUpdated;
   String get currentModelType => _currentModelType;
-  
+
   // Cache getters
   bool get hasAnyData => _predictionCache.isNotEmpty;
-  double get preloadProgress => _totalPreloadTasks > 0 ? _completedPreloadTasks / _totalPreloadTasks : 0.0;
-  
+  double get preloadProgress => _totalPreloadTasks > 0
+      ? _completedPreloadTasks / _totalPreloadTasks
+      : 0.0;
+
   /// Get predictions for specific model type
   PredictionResponse? getPredictions(String modelType) {
     return _predictionCache[modelType];
   }
-  
+
   /// Get cached predictions for current model
-  PredictionResponse? get latestPredictions => _predictionCache[_currentModelType];
+  PredictionResponse? get latestPredictions =>
+      _predictionCache[_currentModelType];
 
   /// Initialize the provider with comprehensive preloading
   Future<void> initialize() async {
@@ -55,18 +59,17 @@ class RiverPredictionProvider with ChangeNotifier {
 
     try {
       debugPrint('🚀 Starting comprehensive prediction preloading...');
-      
+
       // Load stations first
       await loadStations();
-      
+
       // Preload all predictions for all models
       await _preloadAllPredictions();
-      
+
       debugPrint('✅ Prediction preloading completed successfully!');
-      
+
       // Set up auto-refresh every hour
       _setupAutoRefresh();
-      
     } catch (e) {
       _error = 'Failed to initialize predictions: $e';
       debugPrint('❌ Initialization error: $e');
@@ -75,40 +78,54 @@ class RiverPredictionProvider with ChangeNotifier {
       notifyListeners();
     }
   }
-  
+
   /// Preload predictions for all model types
   Future<void> _preloadAllPredictions() async {
     final models = ['full', 'ablated'];
     _totalPreloadTasks = models.length;
     _completedPreloadTasks = 0;
-    
+
     // Load predictions for each model concurrently
     final futures = models.map((modelType) => _loadModelPredictions(modelType));
     await Future.wait(futures);
   }
-  
+
   /// Load predictions for a specific model type
-  Future<void> _loadModelPredictions(String modelType) async {
+  Future<void> _loadModelPredictions(String modelType, {int retryCount = 0}) async {
     try {
       debugPrint('📊 Loading predictions for model: $modelType');
-      
+
       final response = await _apiClient.getPredictions(
         lookbackHours: 72,
         modelType: modelType,
       );
-      
+
       _predictionCache[modelType] = response;
       _completedPreloadTasks++;
-      
-      debugPrint('✅ Loaded ${response.predictions.length} station predictions for $modelType model');
+
+      debugPrint(
+          '✅ Loaded ${response.predictions.length} station predictions for $modelType model');
       notifyListeners();
-      
+    } on TimeoutException catch (e) {
+      debugPrint('⏱️ Timeout loading $modelType model: $e');
+      if (retryCount < 2) {
+        debugPrint('🔄 Retrying $modelType model... (attempt ${retryCount + 1}/2)');
+        await Future.delayed(Duration(seconds: 3));
+        return _loadModelPredictions(modelType, retryCount: retryCount + 1);
+      }
+      debugPrint('❌ Failed to load $modelType model after retries');
+      rethrow;
     } catch (e) {
       debugPrint('❌ Error loading $modelType model predictions: $e');
+      if (retryCount < 2) {
+        debugPrint('🔄 Retrying $modelType model... (attempt ${retryCount + 1}/2)');
+        await Future.delayed(Duration(seconds: 2));
+        return _loadModelPredictions(modelType, retryCount: retryCount + 1);
+      }
       rethrow;
     }
   }
-  
+
   /// Set up automatic refresh timer
   void _setupAutoRefresh() {
     _refreshTimer = Timer.periodic(
@@ -139,15 +156,15 @@ class RiverPredictionProvider with ChangeNotifier {
       notifyListeners();
     }
   }
-  
+
   /// Refresh all cached predictions
   Future<void> _refreshAllPredictions() async {
     if (_isLoading || _isInitializing) return;
-    
+
     _isLoading = true;
     _error = null;
     notifyListeners();
-    
+
     try {
       await _preloadAllPredictions();
       _lastUpdated = DateTime.now();
@@ -160,7 +177,7 @@ class RiverPredictionProvider with ChangeNotifier {
       notifyListeners();
     }
   }
-  
+
   /// Manual refresh trigger for UI
   Future<void> refreshPredictions() async {
     await _refreshAllPredictions();
@@ -168,11 +185,13 @@ class RiverPredictionProvider with ChangeNotifier {
 
   /// Get prediction for a specific station from current model
   StationPrediction? getStationPrediction(String stationName) {
-    return _predictionCache[_currentModelType]?.getStationPrediction(stationName);
+    return _predictionCache[_currentModelType]
+        ?.getStationPrediction(stationName);
   }
-  
+
   /// Get prediction for specific station and model type
-  StationPrediction? getStationPredictionForModel(String stationName, String modelType) {
+  StationPrediction? getStationPredictionForModel(
+      String stationName, String modelType) {
     return _predictionCache[modelType]?.getStationPrediction(stationName);
   }
 
@@ -180,7 +199,7 @@ class RiverPredictionProvider with ChangeNotifier {
   Map<String, double?> getPredictionsForHorizon(String horizon) {
     final predictions = _predictionCache[_currentModelType];
     if (predictions == null) return {};
-    
+
     final result = <String, double?>{};
     for (final station in predictions.predictions) {
       result[station.station] = station.getPrediction(horizon);
@@ -192,7 +211,7 @@ class RiverPredictionProvider with ChangeNotifier {
   List<StationPrediction> getStationsInAlert() {
     final predictions = _predictionCache[_currentModelType];
     if (predictions == null) return [];
-    
+
     return predictions.predictions
         .where((station) => station.isInAlert)
         .toList();
@@ -202,17 +221,18 @@ class RiverPredictionProvider with ChangeNotifier {
   StationPrediction? getMostCriticalStation() {
     final predictions = _predictionCache[_currentModelType];
     if (predictions == null) return null;
-    
+
     StationPrediction? mostCritical;
     double highestLevel = 0.0;
-    
+
     for (final station in predictions.predictions) {
-      if (station.currentLevel != null && station.currentLevel! > highestLevel) {
+      if (station.currentLevel != null &&
+          station.currentLevel! > highestLevel) {
         highestLevel = station.currentLevel!;
         mostCritical = station;
       }
     }
-    
+
     return mostCritical;
   }
 
@@ -220,18 +240,20 @@ class RiverPredictionProvider with ChangeNotifier {
   List<String> getStationsWithFutureAlerts({String horizon = '24h'}) {
     final predictions = _predictionCache[_currentModelType];
     if (predictions == null) return [];
-    
+
     final stationsWithAlerts = <String>[];
-    
+
     for (final station in predictions.predictions) {
       final prediction = station.getPrediction(horizon);
       final alertLevel = station.getAlertLevel('alert');
-      
-      if (prediction != null && alertLevel != null && prediction >= alertLevel) {
+
+      if (prediction != null &&
+          alertLevel != null &&
+          prediction >= alertLevel) {
         stationsWithAlerts.add(station.station);
       }
     }
-    
+
     return stationsWithAlerts;
   }
 
@@ -251,12 +273,12 @@ class RiverPredictionProvider with ChangeNotifier {
       'ablated': _predictionCache['ablated'],
     };
   }
-  
+
   /// Check if specific model has cached data
   bool hasModelData(String modelType) {
     return _predictionCache.containsKey(modelType);
   }
-  
+
   /// Get all available model types with data
   List<String> getAvailableModels() {
     return _predictionCache.keys.toList();
@@ -286,27 +308,28 @@ class RiverPredictionProvider with ChangeNotifier {
   /// Format error messages for user display
   String _formatError(dynamic error) {
     final errorStr = error.toString();
-    
-    if (errorStr.contains('SocketException') || errorStr.contains('NetworkException')) {
+
+    if (errorStr.contains('SocketException') ||
+        errorStr.contains('NetworkException')) {
       return 'Network connection error. Please check your internet connection.';
     }
-    
+
     if (errorStr.contains('TimeoutException')) {
       return 'Request timed out. Please try again.';
     }
-    
+
     if (errorStr.contains('FormatException')) {
       return 'Invalid data received from server.';
     }
-    
+
     if (errorStr.contains('Failed to get predictions: 4')) {
       return 'Server error. Please try again later.';
     }
-    
+
     if (errorStr.contains('Failed to get predictions: 5')) {
       return 'Server is temporarily unavailable.';
     }
-    
+
     // Generic error
     return 'Unable to load predictions. Please try again.';
   }

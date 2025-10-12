@@ -11,6 +11,10 @@ class RiverForecast {
   final String highlights;
   final String description;
   final String? modelType; // Add model type information
+  final ModelDetails? modelDetails; // Model details
+  final String? stationName; // Station name
+  final PerformanceMetrics? performanceMetrics; // Performance metrics
+  final Map<String, double>? allPredictions; // All time horizon predictions for progressive timeline
 
   const RiverForecast({
     required this.timeLabel,
@@ -22,6 +26,10 @@ class RiverForecast {
     required this.highlights,
     required this.description,
     this.modelType,
+    this.modelDetails,
+    this.stationName,
+    this.performanceMetrics,
+    this.allPredictions,
   });
 
   /// Get display name for model type
@@ -150,4 +158,38 @@ class FloodForecastData {
         return Icons.water;
     }
   }
+}
+
+/// Model details information
+class ModelDetails {
+  final String name;
+  final String description;
+  final String version;
+  final List<String> components; // Model components
+
+  const ModelDetails({
+    required this.name,
+    required this.description,
+    required this.version,
+    this.components = const [],
+  });
+}
+
+/// Performance metrics for model predictions
+class PerformanceMetrics {
+  final double accuracy;
+  final double rmse;
+  final double mae;
+  final double r2Score;
+  final double nse; // Nash-Sutcliffe Efficiency
+  final String horizon; // Forecast horizon (e.g., "1H", "3H", "6H")
+
+  const PerformanceMetrics({
+    required this.accuracy,
+    required this.rmse,
+    required this.mae,
+    required this.r2Score,
+    required this.nse,
+    required this.horizon,
+  });
 }

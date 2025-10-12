@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../home/data/models/weather_model.dart';
-import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart' as StationModel;
+import 'package:marikina_flood_forecast/features/home/domain/entities/station_model.dart'
+    as StationModel;
 import 'package:marikina_flood_forecast/features/home/application/station_provider.dart';
 import 'package:provider/provider.dart';
 import '../widgets/data_item_widget.dart';
@@ -9,14 +10,15 @@ import 'package:marikina_flood_forecast/features/profile/application/settings_vi
 import 'package:marikina_flood_forecast/core/conversions.dart';
 import 'package:marikina_flood_forecast/features/dashboard/application/water_level_provider.dart';
 import 'package:marikina_flood_forecast/features/dashboard/application/river_prediction_provider.dart';
-import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart' show StationPrediction;
+import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart'
+    show StationPrediction;
 import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
 
 class MainHomePage extends StatelessWidget {
   final VoidCallback? onDashboardTap;
   final VoidCallback? onEvacuationTap;
   final VoidCallback? onForecastTap;
-  
+
   const MainHomePage({
     super.key,
     this.onDashboardTap,
@@ -28,9 +30,10 @@ class MainHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
-      body: Consumer4<StationProvider, SettingsViewModel, WaterLevelProvider, RiverPredictionProvider>(
-        builder: (context, stationProvider, settingsProvider, waterProvider, riverProvider, child) {
+      body: Consumer4<StationProvider, SettingsViewModel, WaterLevelProvider,
+          RiverPredictionProvider>(
+        builder: (context, stationProvider, settingsProvider, waterProvider,
+            riverProvider, child) {
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,7 +42,7 @@ class MainHomePage extends StatelessWidget {
                 const SizedBox(height: 12),
                 _LocationHeader(provider: stationProvider),
                 const SizedBox(height: 16),
-                
+
                 // Quick Status Cards
                 _QuickStatusSection(
                   stationProvider: stationProvider,
@@ -47,19 +50,21 @@ class MainHomePage extends StatelessWidget {
                   waterProvider: waterProvider,
                 ),
                 const SizedBox(height: 20),
-                
+
                 // Current Conditions
-                const _SectionTitle(title: 'Current Conditions', subtitle: '(Live Data)'),
+                const _SectionTitle(
+                    title: 'Current Conditions', subtitle: '(Live Data)'),
                 const SizedBox(height: 12),
                 _DataSection(
                   stationProvider: stationProvider,
                   settingsProvider: settingsProvider,
-                  waterProvider: waterProvider, 
+                  waterProvider: waterProvider,
                 ),
                 const SizedBox(height: 20),
-                
+
                 // Water Level Forecast
-                const _SectionTitle(title: 'Water Level Forecast', subtitle: '(Next 48 Hours)'),
+                const _SectionTitle(
+                    title: 'Water Level Forecast', subtitle: '(Next 48 Hours)'),
                 const SizedBox(height: 12),
                 _WaterLevelForecastChart(
                   stationProvider: stationProvider,
@@ -67,7 +72,7 @@ class MainHomePage extends StatelessWidget {
                   riverProvider: riverProvider,
                 ),
                 const SizedBox(height: 24),
-                
+
                 // Main Feature Cards at bottom
                 _MainFeaturesSection(
                   onDashboardTap: onDashboardTap,
@@ -84,8 +89,7 @@ class MainHomePage extends StatelessWidget {
   }
 }
 
-
-//PRIVATE WIDGET CLASSES 
+//PRIVATE WIDGET CLASSES
 
 class _LocationHeader extends StatelessWidget {
   final StationProvider provider;
@@ -133,7 +137,9 @@ class _LocationHeader extends StatelessWidget {
                     provider.selectStation(newStation);
                   }
                 },
-                items: provider.stations.map<DropdownMenuItem<StationModel.Station>>((StationModel.Station station) {
+                items: provider.stations
+                    .map<DropdownMenuItem<StationModel.Station>>(
+                        (StationModel.Station station) {
                   return DropdownMenuItem<StationModel.Station>(
                     value: station,
                     child: Text(
@@ -154,33 +160,38 @@ class _LocationHeader extends StatelessWidget {
   }
 }
 
-
-
 class _DataSection extends StatelessWidget {
   final StationProvider stationProvider;
   final SettingsViewModel settingsProvider;
   final WaterLevelProvider waterProvider;
-  const _DataSection({required this.stationProvider, required this.settingsProvider, required this.waterProvider});
+  const _DataSection(
+      {required this.stationProvider,
+      required this.settingsProvider,
+      required this.waterProvider});
 
   @override
   Widget build(BuildContext context) {
     if (stationProvider.isLoading || waterProvider.isLoading) {
-      return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
+      return const SizedBox(
+          height: 110, child: Center(child: CircularProgressIndicator()));
     }
     if (stationProvider.errorMessage != null) {
-      return SizedBox(height: 110, child: Center(child: Text(stationProvider.errorMessage!)));
+      return SizedBox(
+          height: 110,
+          child: Center(child: Text(stationProvider.errorMessage!)));
     }
     if (stationProvider.weatherData != null) {
       return _DataIconListView(
         weather: stationProvider.weatherData!,
         settings: settingsProvider,
-        waterLevel: waterProvider.points.isNotEmpty 
-            ? waterProvider.points.last.level 
-            : null,  // Get the latest water level
+        waterLevel: waterProvider.points.isNotEmpty
+            ? waterProvider.points.last.level
+            : null, // Get the latest water level
         waterError: waterProvider.error,
       );
     }
-    return const SizedBox(height: 110, child: Center(child: Text('No weather data available.')));
+    return const SizedBox(
+        height: 110, child: Center(child: Text('No weather data available.')));
   }
 }
 
@@ -194,10 +205,16 @@ class _SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(children: [
-        Text(title, style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text(title,
+            style:
+                GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold)),
         if (subtitle != null) ...[
           const SizedBox(width: 8),
-          Text(subtitle!, style: GoogleFonts.poppins(fontSize: 14, color: Colors.green, fontWeight: FontWeight.w500)),
+          Text(subtitle!,
+              style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.green,
+                  fontWeight: FontWeight.w500)),
         ]
       ]),
     );
@@ -207,13 +224,13 @@ class _SectionTitle extends StatelessWidget {
 class _DataIconListView extends StatelessWidget {
   final CurrentWeather weather;
   final SettingsViewModel settings;
-  final double? waterLevel; 
+  final double? waterLevel;
   final String? waterError;
-  
+
   const _DataIconListView({
-    required this.weather, 
-    required this.settings, 
-    this.waterLevel, 
+    required this.weather,
+    required this.settings,
+    this.waterLevel,
     this.waterError,
   });
 
@@ -221,31 +238,34 @@ class _DataIconListView extends StatelessWidget {
   Widget build(BuildContext context) {
     // Create a local variable to work around field promotion limitations
     final level = waterLevel;
-    
+
     // Define consistent theme color for all data items
     const primaryDataColor = Color(0xFF2196F3); // Consistent blue theme
-    
+
     return Container(
       height: 110,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 16, right: 16), // Added right padding for better scrolling
+        padding: const EdgeInsets.only(
+            left: 16, right: 16), // Added right padding for better scrolling
         physics: const BouncingScrollPhysics(), // Better scroll physics
         children: [
           DataItem(
-            icon: Icons.waves, 
-            label: 'River Level', 
-            value: level != null 
-                ? '${level.toStringAsFixed(2)} m'  // Now using local variable
-                : waterError != null 
-                    ? 'Error' 
+            icon: Icons.waves,
+            label: 'River Level',
+            value: level != null
+                ? '${level.toStringAsFixed(2)} m' // Now using local variable
+                : waterError != null
+                    ? 'Error'
                     : 'Loading...',
-            color: _getWaterLevelColor(level), // Keep dynamic color for water level status
+            color: _getWaterLevelColor(
+                level), // Keep dynamic color for water level status
           ),
           DataItem(
             icon: Icons.thermostat_outlined,
             label: 'Temperature',
-            value: UnitConverter.temperatureDisplay(weather.temperature, settings.temperatureUnit),
+            value: UnitConverter.temperatureDisplay(
+                weather.temperature, settings.temperatureUnit),
             color: primaryDataColor,
           ),
           DataItem(
@@ -257,13 +277,15 @@ class _DataIconListView extends StatelessWidget {
           DataItem(
             icon: Icons.water_outlined,
             label: 'Dew Point',
-            value: UnitConverter.temperatureDisplay(weather.dewPoint, settings.temperatureUnit),
+            value: UnitConverter.temperatureDisplay(
+                weather.dewPoint, settings.temperatureUnit),
             color: primaryDataColor,
           ),
           DataItem(
             icon: Icons.air,
             label: 'Wind Speed',
-            value: UnitConverter.windSpeedDisplay(weather.windSpeed, settings.windSpeedUnit),
+            value: UnitConverter.windSpeedDisplay(
+                weather.windSpeed, settings.windSpeedUnit),
             color: primaryDataColor,
           ),
           DataItem(
@@ -275,7 +297,8 @@ class _DataIconListView extends StatelessWidget {
           DataItem(
             icon: Icons.air_sharp,
             label: 'Wind Gusts',
-            value: UnitConverter.windSpeedDisplay(weather.windGusts, settings.windSpeedUnit),
+            value: UnitConverter.windSpeedDisplay(
+                weather.windGusts, settings.windSpeedUnit),
             color: primaryDataColor,
           ),
           DataItem(
@@ -287,7 +310,8 @@ class _DataIconListView extends StatelessWidget {
           DataItem(
             icon: Icons.umbrella_outlined,
             label: 'Precipitation',
-            value: UnitConverter.precipitationDisplay(weather.precipitation, settings.precipitationUnit),
+            value: UnitConverter.precipitationDisplay(
+                weather.precipitation, settings.precipitationUnit),
             color: primaryDataColor,
           ),
           DataItem(
@@ -312,15 +336,28 @@ class _DataIconListView extends StatelessWidget {
 
   // Helper method to convert wind direction degrees to compass direction
   String _getWindDirectionDisplay(double degrees) {
-      const directions = [
-        'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
-        'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'
-      ];
-      final index = ((degrees + 11.25) / 22.5).floor() % 16;
-      return '${directions[index]} (${degrees.round()}°)';
-    }
+    const directions = [
+      'N',
+      'NNE',
+      'NE',
+      'ENE',
+      'E',
+      'ESE',
+      'SE',
+      'SSE',
+      'S',
+      'SSW',
+      'SW',
+      'WSW',
+      'W',
+      'WNW',
+      'NW',
+      'NNW'
+    ];
+    final index = ((degrees + 11.25) / 22.5).floor() % 16;
+    return '${directions[index]} (${degrees.round()}°)';
   }
-
+}
 
 // 1. The Green Header
 class _Header extends StatelessWidget {
@@ -389,7 +426,7 @@ class _QuickStatusSection extends StatelessWidget {
   final StationProvider stationProvider;
   final SettingsViewModel settingsProvider;
   final WaterLevelProvider waterProvider;
-  
+
   const _QuickStatusSection({
     required this.stationProvider,
     required this.settingsProvider,
@@ -398,13 +435,13 @@ class _QuickStatusSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waterLevel = waterProvider.points.isNotEmpty 
-        ? waterProvider.points.last.level 
+    final waterLevel = waterProvider.points.isNotEmpty
+        ? waterProvider.points.last.level
         : null;
-    
+
     final alertStatus = _getAlertStatus(waterLevel);
     final weatherIcon = _getWeatherIcon(stationProvider.weatherData);
-    
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(
@@ -426,13 +463,10 @@ class _QuickStatusSection extends StatelessWidget {
             child: _StatusCard(
               icon: weatherIcon,
               title: 'Weather',
-              value: stationProvider.weatherData != null
-                  ? UnitConverter.temperatureDisplay(
-                      stationProvider.weatherData!.temperature,
-                      settingsProvider.temperatureUnit,
-                    )
-                  : '--',
-              unit: '',
+              value:
+                  stationProvider.weatherData?.temperature.round().toString() ??
+                      '--',
+              unit: '°C',
               status: _getWeatherStatus(stationProvider.weatherData),
               color: Colors.blue,
             ),
@@ -444,10 +478,10 @@ class _QuickStatusSection extends StatelessWidget {
 
   Map<String, dynamic> _getAlertStatus(double? level) {
     if (level == null) return {'text': 'No Data', 'color': Colors.grey};
-    
+
     // Use actual station data for accurate thresholds
     final station = stationProvider.selectedStation;
-    
+
     if (level < station.alertLevel) {
       return {'text': 'Normal', 'color': Colors.green};
     } else if (level < station.alarmLevel) {
@@ -488,7 +522,7 @@ class _StatusCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
-    this.unit = '',
+    required this.unit,
     required this.status,
     required this.color,
   });
@@ -530,25 +564,20 @@ class _StatusCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text.rich(
-                TextSpan(
-                  text: value,
-                  style: GoogleFonts.poppins(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                  children: [
-                    if (unit.isNotEmpty)
-                      TextSpan(
-                        text: ' $unit',
-                        style: GoogleFonts.poppins(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                  ],
+              Text(
+                value,
+                style: GoogleFonts.poppins(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  color: Colors.grey[600],
                 ),
               ),
             ],
@@ -579,13 +608,13 @@ class _MainFeaturesSection extends StatelessWidget {
   final VoidCallback? onDashboardTap;
   final VoidCallback? onEvacuationTap;
   final VoidCallback? onForecastTap;
-  
+
   const _MainFeaturesSection({
     this.onDashboardTap,
     this.onEvacuationTap,
     this.onForecastTap,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -604,7 +633,8 @@ class _MainFeaturesSection extends StatelessWidget {
           _FeatureCard(
             icon: Icons.monitor,
             title: 'Real-time Monitoring',
-            description: 'Live water levels, weather conditions, and flood alerts',
+            description:
+                'Live water levels, weather conditions, and flood alerts',
             onTap: () {
               // Navigate to monitoring dashboard tab
               if (onDashboardTap != null) {
@@ -621,7 +651,8 @@ class _MainFeaturesSection extends StatelessWidget {
           _FeatureCard(
             icon: Icons.trending_up,
             title: 'Flood Prediction',
-            description: 'AI-powered forecasts for water level trends and flood risk',
+            description:
+                'AI-powered forecasts for water level trends and flood risk',
             onTap: () {
               // Navigate to flood forecast tab
               if (onForecastTap != null) {
@@ -753,8 +784,8 @@ class _WaterLevelForecastChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final station = stationProvider.selectedStation;
-    final currentLevel = waterProvider.points.isNotEmpty 
-        ? waterProvider.points.last.level 
+    final currentLevel = waterProvider.points.isNotEmpty
+        ? waterProvider.points.last.level
         : station.baselineWaterLevel;
 
     return Padding(
@@ -809,7 +840,7 @@ class _WaterLevelForecastChart extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            
+
             // Loading or Chart Display
             if (riverProvider.isLoading || riverProvider.isInitializing)
               Container(
@@ -855,7 +886,7 @@ class _WaterLevelForecastChart extends StatelessWidget {
                   child: Container(),
                 ),
               ),
-            
+
             // Legend
             const SizedBox(height: 12),
             _buildLegend(station),
@@ -869,10 +900,14 @@ class _WaterLevelForecastChart extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _LegendItem('Normal', Colors.green, '< ${station.alertLevel.toStringAsFixed(1)}m'),
-        _LegendItem('Alert', Colors.orange, '${station.alertLevel.toStringAsFixed(1)}m'),
-        _LegendItem('Alarm', Colors.red, '${station.alarmLevel.toStringAsFixed(1)}m'),
-        _LegendItem('Critical', Colors.red.shade700, '${station.criticalLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Normal', Colors.green,
+            '< ${station.alertLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Alert', Colors.orange,
+            '${station.alertLevel.toStringAsFixed(1)}m'),
+        _LegendItem(
+            'Alarm', Colors.red, '${station.alarmLevel.toStringAsFixed(1)}m'),
+        _LegendItem('Critical', Colors.red.shade700,
+            '${station.criticalLevel.toStringAsFixed(1)}m'),
       ],
     );
   }
@@ -882,10 +917,10 @@ class _WaterLevelForecastChart extends StatelessWidget {
     final predictions = riverProvider.getPredictions('ablated');
     if (predictions == null) {
       // Return dummy data if no predictions available
-      final currentLevel = waterProvider.points.isNotEmpty 
-          ? waterProvider.points.last.level 
+      final currentLevel = waterProvider.points.isNotEmpty
+          ? waterProvider.points.last.level
           : station.baselineWaterLevel;
-      
+
       return {
         '1h': currentLevel + 0.1,
         '3h': currentLevel + 0.3,
@@ -898,15 +933,16 @@ class _WaterLevelForecastChart extends StatelessWidget {
 
     // Find station predictions for the selected station
     final stationPrediction = predictions.predictions
-        .where((StationPrediction prediction) => prediction.station.toLowerCase() == station.name.toLowerCase())
+        .where((StationPrediction prediction) =>
+            prediction.station.toLowerCase() == station.name.toLowerCase())
         .firstOrNull;
 
     if (stationPrediction == null) {
       // Return dummy data if station not found
-      final currentLevel = waterProvider.points.isNotEmpty 
-          ? waterProvider.points.last.level 
+      final currentLevel = waterProvider.points.isNotEmpty
+          ? waterProvider.points.last.level
           : station.baselineWaterLevel;
-      
+
       return {
         '1h': currentLevel + 0.1,
         '3h': currentLevel + 0.3,
@@ -920,7 +956,7 @@ class _WaterLevelForecastChart extends StatelessWidget {
     // Extract actual prediction data
     final forecastData = <String, double>{};
     final timeHorizons = ['1h', '3h', '6h', '12h', '24h', '48h'];
-    
+
     for (final horizon in timeHorizons) {
       final prediction = stationPrediction.predictions[horizon];
       if (prediction != null) {
@@ -938,8 +974,6 @@ class _WaterLevelForecastChart extends StatelessWidget {
     return Colors.green;
   }
 }
-
-
 
 class _LegendItem extends StatelessWidget {
   final String label;
@@ -992,9 +1026,11 @@ class WaterLevelForecastPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Define chart area with more space for Y-axis labels and bottom padding
     final chartRect = Rect.fromLTRB(50, 20, size.width - 20, size.height - 60);
-    
+
     // Calculate Y-axis range with better bounds to prevent overlap
-    final validForecastValues = forecastData.values.where((value) => value > 0 && value.isFinite).toList();
+    final validForecastValues = forecastData.values
+        .where((value) => value > 0 && value.isFinite)
+        .toList();
     final allValues = [
       currentLevel,
       ...validForecastValues,
@@ -1002,63 +1038,79 @@ class WaterLevelForecastPainter extends CustomPainter {
       station.alarmLevel,
       station.criticalLevel,
     ].where((value) => value.isFinite).toList();
-    
+
     // Ensure we have at least some values to work with
     if (allValues.isEmpty) {
-      allValues.addAll([currentLevel, station.alertLevel, station.alarmLevel, station.criticalLevel]);
+      allValues.addAll([
+        currentLevel,
+        station.alertLevel,
+        station.alarmLevel,
+        station.criticalLevel
+      ]);
     }
-    
+
     final minDataValue = allValues.reduce((a, b) => a < b ? a : b);
     final maxDataValue = allValues.reduce((a, b) => a > b ? a : b);
-    
+
     // Add padding to Y-axis range (10% padding on each end)
     final dataRange = maxDataValue - minDataValue;
     final padding = dataRange * 0.1;
-    
-    final minY = (minDataValue - padding).clamp(0.0, double.infinity).toDouble();
+
+    final minY =
+        (minDataValue - padding).clamp(0.0, double.infinity).toDouble();
     final maxY = (maxDataValue + padding).toDouble();
     final range = (maxY - minY).toDouble();
 
     // Draw Y-axis threshold lines
     _drawThresholdLines(canvas, chartRect, minY, range);
-    
+
     // Draw Y-axis labels
     _drawYAxisLabels(canvas, chartRect, minY, maxY);
-    
+
     // Draw X-axis labels for all time steps
     _drawXAxisLabels(canvas, chartRect);
-    
+
     // Draw forecast line connecting all time steps
     _drawForecastLine(canvas, chartRect, minY, range);
-    
+
     // Draw current level indicator
     _drawCurrentLevelIndicator(canvas, chartRect, minY, range);
   }
 
-  void _drawThresholdLines(Canvas canvas, Rect rect, double minY, double range) {
-    final alertY = rect.bottom - ((station.alertLevel - minY) / range) * rect.height;
-    final alarmY = rect.bottom - ((station.alarmLevel - minY) / range) * rect.height;
-    final criticalY = rect.bottom - ((station.criticalLevel - minY) / range) * rect.height;
+  void _drawThresholdLines(
+      Canvas canvas, Rect rect, double minY, double range) {
+    final alertY =
+        rect.bottom - ((station.alertLevel - minY) / range) * rect.height;
+    final alarmY =
+        rect.bottom - ((station.alarmLevel - minY) / range) * rect.height;
+    final criticalY =
+        rect.bottom - ((station.criticalLevel - minY) / range) * rect.height;
 
     // Alert level line
     canvas.drawLine(
       Offset(rect.left, alertY),
       Offset(rect.right, alertY),
-      Paint()..color = Colors.orange.withOpacity(0.3)..strokeWidth = 1,
+      Paint()
+        ..color = Colors.orange.withOpacity(0.3)
+        ..strokeWidth = 1,
     );
 
     // Alarm level line
     canvas.drawLine(
       Offset(rect.left, alarmY),
       Offset(rect.right, alarmY),
-      Paint()..color = Colors.red.withOpacity(0.3)..strokeWidth = 1,
+      Paint()
+        ..color = Colors.red.withOpacity(0.3)
+        ..strokeWidth = 1,
     );
 
     // Critical level line
     canvas.drawLine(
       Offset(rect.left, criticalY),
       Offset(rect.right, criticalY),
-      Paint()..color = Colors.red.shade700.withOpacity(0.3)..strokeWidth = 1,
+      Paint()
+        ..color = Colors.red.shade700.withOpacity(0.3)
+        ..strokeWidth = 1,
     );
   }
 
@@ -1068,12 +1120,16 @@ class WaterLevelForecastPainter extends CustomPainter {
     );
 
     // Draw Y-axis threshold labels with better positioning
-    final levels = [station.alertLevel, station.alarmLevel, station.criticalLevel];
+    final levels = [
+      station.alertLevel,
+      station.alarmLevel,
+      station.criticalLevel
+    ];
     final range = maxY - minY;
-    
+
     for (int i = 0; i < levels.length; i++) {
       final levelY = rect.bottom - ((levels[i] - minY) / range) * rect.height;
-      
+
       // Only draw label if it's within the visible chart area with some margin
       if (levelY >= rect.top + 15 && levelY <= rect.bottom - 15) {
         textPainter.text = TextSpan(
@@ -1088,7 +1144,7 @@ class WaterLevelForecastPainter extends CustomPainter {
         textPainter.paint(canvas, Offset(5, levelY - textPainter.height / 2));
       }
     }
-    
+
     // Also draw min and max labels for reference
     textPainter.text = TextSpan(
       text: '${maxY.toStringAsFixed(1)}m',
@@ -1099,7 +1155,7 @@ class WaterLevelForecastPainter extends CustomPainter {
     );
     textPainter.layout();
     textPainter.paint(canvas, Offset(5, rect.top - 2));
-    
+
     textPainter.text = TextSpan(
       text: '${minY.toStringAsFixed(1)}m',
       style: GoogleFonts.poppins(
@@ -1114,10 +1170,10 @@ class WaterLevelForecastPainter extends CustomPainter {
   void _drawXAxisLabels(Canvas canvas, Rect rect) {
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
     final timeSteps = ['1H', '3H', '6H', '12H', '24H', '48H'];
-    
+
     for (int i = 0; i < timeSteps.length; i++) {
       final x = rect.left + (i / (timeSteps.length - 1)) * rect.width;
-      
+
       textPainter.text = TextSpan(
         text: timeSteps[i],
         style: GoogleFonts.poppins(
@@ -1126,7 +1182,8 @@ class WaterLevelForecastPainter extends CustomPainter {
         ),
       );
       textPainter.layout();
-      textPainter.paint(canvas, Offset(x - textPainter.width / 2, rect.bottom + 10));
+      textPainter.paint(
+          canvas, Offset(x - textPainter.width / 2, rect.bottom + 10));
     }
   }
 
@@ -1146,18 +1203,18 @@ class WaterLevelForecastPainter extends CustomPainter {
 
       final x = rect.left + (i / (timeSteps.length - 1)) * rect.width;
       final y = rect.bottom - ((prediction - minY) / range) * rect.height;
-      
+
       if (!pathStarted) {
         path.moveTo(x, y);
         pathStarted = true;
       } else {
         path.lineTo(x, y);
       }
-      
+
       // Draw data points with color based on level
       canvas.drawCircle(
-        Offset(x, y), 
-        4, 
+        Offset(x, y),
+        4,
         Paint()
           ..color = _getColorForLevel(prediction)
           ..style = PaintingStyle.fill,
@@ -1165,8 +1222,8 @@ class WaterLevelForecastPainter extends CustomPainter {
 
       // Draw white border around points for better visibility
       canvas.drawCircle(
-        Offset(x, y), 
-        4, 
+        Offset(x, y),
+        4,
         Paint()
           ..color = Colors.white
           ..strokeWidth = 1
@@ -1179,17 +1236,19 @@ class WaterLevelForecastPainter extends CustomPainter {
     }
   }
 
-  void _drawCurrentLevelIndicator(Canvas canvas, Rect rect, double minY, double range) {
+  void _drawCurrentLevelIndicator(
+      Canvas canvas, Rect rect, double minY, double range) {
     final y = rect.bottom - ((currentLevel - minY) / range) * rect.height;
-    
+
     // Draw current level line (dashed)
     final dashPaint = Paint()
       ..color = _getColorForLevel(currentLevel).withOpacity(0.7)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
-    _drawDashedLine(canvas, Offset(rect.left, y), Offset(rect.right, y), dashPaint);
-    
+    _drawDashedLine(
+        canvas, Offset(rect.left, y), Offset(rect.right, y), dashPaint);
+
     // Draw current level indicator at the start
     canvas.drawCircle(
       Offset(rect.left, y),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:http/http.dart' as http;
 
 /// Data model for prediction request
@@ -12,9 +13,9 @@ class PredictionRequest {
   });
 
   Map<String, dynamic> toJson() => {
-    'lookback_hours': lookbackHours,
-    'model_type': modelType,
-  };
+        'lookback_hours': lookbackHours,
+        'model_type': modelType,
+      };
 }
 
 /// Data model for station prediction
@@ -171,7 +172,7 @@ class RiverPredictionApiClient {
   /// Get list of available stations
   Future<List<Station>> getStations() async {
     final uri = baseUrl.resolve('/stations');
-    
+
     try {
       final response = await _client.get(
         uri,
@@ -184,7 +185,7 @@ class RiverPredictionApiClient {
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final stationsData = data['stations'] as List;
-      
+
       return stationsData
           .map((s) => Station.fromJson(s as Map<String, dynamic>))
           .toList();
@@ -205,19 +206,34 @@ class RiverPredictionApiClient {
     );
 
     try {
+      print('📡 RiverPredictionAPI: Requesting predictions from $uri');
+      print('📡 RiverPredictionAPI: Model type: $modelType, Lookback: $lookbackHours hours');
+      
       final response = await _client.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(request.toJson()),
+      ).timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          print('⏱️ RiverPredictionAPI: Request timed out after 60 seconds');
+          throw TimeoutException('Prediction request timed out after 60 seconds');
+        },
       );
 
+      print('📡 RiverPredictionAPI: Response status: ${response.statusCode}');
+
       if (response.statusCode != 200) {
-        throw Exception('Failed to get predictions: ${response.statusCode} - ${response.body}');
+        print('❌ RiverPredictionAPI: Error ${response.statusCode}: ${response.body}');
+        throw Exception(
+            'Failed to get predictions: ${response.statusCode} - ${response.body}');
       }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
+      print('✅ RiverPredictionAPI: Successfully received predictions');
       return PredictionResponse.fromJson(data);
     } catch (e) {
+      print('❌ RiverPredictionAPI: Error getting predictions: $e');
       throw Exception('Error getting predictions: $e');
     }
   }
@@ -232,7 +248,7 @@ class RiverPredictionApiClient {
       lookbackHours: lookbackHours,
       modelType: modelType,
     );
-    
+
     return response.getStationPrediction(stationName);
   }
 
@@ -256,8 +272,10 @@ class RiverPredictionApiClient {
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return {
-        'full': PredictionResponse.fromJson(data['full'] as Map<String, dynamic>),
-        'ablated': PredictionResponse.fromJson(data['ablated'] as Map<String, dynamic>),
+        'full':
+            PredictionResponse.fromJson(data['full'] as Map<String, dynamic>),
+        'ablated': PredictionResponse.fromJson(
+            data['ablated'] as Map<String, dynamic>),
       };
     } catch (e) {
       throw Exception('Error comparing models: $e');
@@ -267,7 +285,7 @@ class RiverPredictionApiClient {
   /// Get model information
   Future<Map<String, dynamic>> getModelInfo() async {
     final uri = baseUrl.resolve('/model_info');
-    
+
     try {
       final response = await _client.get(
         uri,

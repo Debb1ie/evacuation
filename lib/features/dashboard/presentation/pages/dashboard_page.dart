@@ -17,7 +17,8 @@ class DashboardPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _Header(), // The green header
-                const SizedBox(height: 60), // Space for the overlapping search bar
+                const SizedBox(
+                    height: 60), // Space for the overlapping search bar
                 _buildSectionTitle('Location: Marikina River'),
                 const SizedBox(height: 16),
                 const _ImageCardListView(),
@@ -65,7 +66,6 @@ class DashboardPage extends StatelessWidget {
     );
   }
 }
-
 
 // --- WIDGETS FOR THE DASHBOARD PAGE ---
 
@@ -235,7 +235,8 @@ class _LocationImageCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(title,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
                   Text(subtitle, style: const TextStyle(color: Colors.grey)),
                 ],
               ),
@@ -325,7 +326,9 @@ class _DataItem extends StatelessWidget {
             child: Icon(icon, color: color, size: 30),
           ),
           const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(label,
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
           Text(value, style: const TextStyle(color: Colors.grey, fontSize: 12)),
         ],
       ),

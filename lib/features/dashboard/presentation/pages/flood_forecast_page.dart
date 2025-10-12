@@ -36,20 +36,20 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
       _initializeProvider();
     });
   }
-  
+
   Future<void> _initializeProvider() async {
     final riverProvider = context.read<RiverPredictionProvider>();
-    
+
     // Check if provider is already initialized
     if (!riverProvider.hasAnyData && !riverProvider.isInitializing) {
       debugPrint('🚀 Initializing RiverPredictionProvider with preloading...');
       setState(() {
         isLoading = true;
       });
-      
+
       try {
         await riverProvider.initialize();
-        _updateForecastsFromCache();
+        await _updateForecastsFromCache();
       } catch (e) {
         debugPrint('❌ Provider initialization failed: $e');
         setState(() {
@@ -59,28 +59,29 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
       }
     } else {
       // Provider already has data, just update display
-      _updateForecastsFromCache();
+      await _updateForecastsFromCache();
     }
   }
 
   Future<void> _loadForecastData() async {
     final riverProvider = context.read<RiverPredictionProvider>();
-    
+
     // Determine model type from selection
-    final modelType = selectedModel == PredictionModel.stgaeGat ? 'full' : 'ablated';
+    final modelType =
+        selectedModel == PredictionModel.stgaeGat ? 'full' : 'ablated';
     debugPrint('Switching to model: $modelType (${selectedModel.displayName})');
-    
+
     // Switch model instantly (uses cached data)
     riverProvider.switchModel(modelType);
-    
+
     // Update forecasts immediately from cache
-    _updateForecastsFromCache();
+    await _updateForecastsFromCache();
   }
-  
-  void _updateForecastsFromCache() {
+
+  Future<void> _updateForecastsFromCache() async {
     final riverProvider = context.read<RiverPredictionProvider>();
     final stationProvider = context.read<StationProvider>();
-    
+
     setState(() {
       isLoading = false; // No loading needed - instant from cache
     });
@@ -88,22 +89,36 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
     if (riverProvider.latestPredictions != null) {
       // Get prediction for selected station
       final selectedStationName = stationProvider.selectedStation.name;
-      final stationPrediction = riverProvider.getStationPrediction(selectedStationName);
-        
+      final stationPrediction =
+          riverProvider.getStationPrediction(selectedStationName);
+
       if (stationPrediction != null) {
-        // Convert API data to UI format
-        forecasts = RiverForecastService.convertToRiverForecasts(
+        // Determine model type from selection
+        final modelType =
+            selectedModel == PredictionModel.stgaeGat ? 'full' : 'ablated';
+        
+        // Convert API data to UI format (now async to fetch model info)
+        final convertedForecasts = await RiverForecastService.convertToRiverForecasts(
           stationPrediction: stationPrediction,
           selectedStation: selectedStationName,
-          station: stationProvider.selectedStation, // Pass local station for correct thresholds
+          modelType: modelType,
+          station: stationProvider
+              .selectedStation, // Pass local station for correct thresholds
         );
-        debugPrint('Loaded ${forecasts.length} forecasts for station: $selectedStationName using ${selectedModel.displayName}');
+        
+        setState(() {
+          forecasts = convertedForecasts;
+        });
+        
+        debugPrint(
+            'Loaded ${forecasts.length} forecasts for station: $selectedStationName using ${selectedModel.displayName}');
       } else {
         // Fallback to summary if station not found
         forecasts = RiverForecastService.createStationSummaryForecasts(
           riverProvider.latestPredictions!.predictions,
         );
-        debugPrint('Station $selectedStationName not found, using summary data');
+        debugPrint(
+            'Station $selectedStationName not found, using summary data');
       }
     } else {
       // Fallback to dummy data if no cache available
@@ -111,18 +126,18 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
       debugPrint('No cached data available, using dummy data');
     }
   }
-  
+
   /// Force refresh from API (for pull-to-refresh)
   Future<void> _forceRefresh() async {
     final riverProvider = context.read<RiverPredictionProvider>();
-    
+
     setState(() {
       isLoading = true;
     });
 
     try {
       await riverProvider.refreshPredictions();
-      _updateForecastsFromCache();
+      await _updateForecastsFromCache();
     } catch (e) {
       debugPrint('Error refreshing predictions: $e');
     } finally {
@@ -179,20 +194,22 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                             'Loading river predictions...',
                             style: GoogleFonts.poppins(
                               fontSize: 16,
-                              color: isDarkMode ? Colors.white70 : Colors.black54,
+                              color:
+                                  isDarkMode ? Colors.white70 : Colors.black54,
                             ),
                           ),
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
                             value: riverProvider.preloadProgress,
                             backgroundColor: Colors.grey.withOpacity(0.3),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2E7D32)),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xFF2E7D32)),
                           ),
                         ],
                       ),
                     );
                   }
-                  
+
                   if (isLoading) {
                     return const Center(
                       child: CircularProgressIndicator(
@@ -200,17 +217,17 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                       ),
                     );
                   }
-                  
+
                   return RefreshIndicator(
-                      onRefresh: _forceRefresh,
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: forecasts
-                            .map((forecast) =>
-                                ForecastCardItem(forecast: forecast))
-                            .toList(),
-                      ),
-                    );
+                    onRefresh: _forceRefresh,
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: forecasts
+                          .map((forecast) =>
+                              ForecastCardItem(forecast: forecast))
+                          .toList(),
+                    ),
+                  );
                 },
               ),
             ),
@@ -232,12 +249,13 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
     return Consumer<StationProvider>(
       builder: (context, stationProvider, child) {
         final selectedStation = stationProvider.selectedStation;
-        
+
         return Column(
           children: [
             // Station dropdown selector - clickable for details
             GestureDetector(
-              onTap: () => _showStationDetailsModal(context, selectedStation, isDarkMode),
+              onTap: () => _showStationDetailsModal(
+                  context, selectedStation, isDarkMode),
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -267,13 +285,16 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                           'River Station',
                           style: GoogleFonts.poppins(
                             fontSize: 14,
-                            color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+                            color: isDarkMode
+                                ? Colors.grey[400]
+                                : Colors.grey[600],
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: const Color(0xFF2E7D32).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(12),
@@ -303,14 +324,20 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                     const SizedBox(height: 12),
                     // Dropdown section
                     GestureDetector(
-                      onTap: () {}, // Prevent parent tap when dropdown is tapped
+                      onTap:
+                          () {}, // Prevent parent tap when dropdown is tapped
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isDarkMode ? const Color(0xFF3A3A3A) : Colors.grey[50],
+                          color: isDarkMode
+                              ? const Color(0xFF3A3A3A)
+                              : Colors.grey[50],
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isDarkMode ? Colors.grey[600]! : Colors.grey[200]!,
+                            color: isDarkMode
+                                ? Colors.grey[600]!
+                                : Colors.grey[200]!,
                             width: 1,
                           ),
                         ),
@@ -323,7 +350,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                               fontWeight: FontWeight.w600,
                               color: isDarkMode ? Colors.white : Colors.black,
                             ),
-                            dropdownColor: isDarkMode ? const Color(0xFF2A2A2A) : Colors.white,
+                            dropdownColor: isDarkMode
+                                ? const Color(0xFF2A2A2A)
+                                : Colors.white,
                             icon: Icon(
                               Icons.keyboard_arrow_down,
                               color: const Color(0xFF2E7D32),
@@ -344,8 +373,11 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                             onChanged: (String? newStationName) {
                               if (newStationName != null) {
                                 final newStation = stationProvider.stations
-                                    .firstWhere((station) => station.name == newStationName);
-                                context.read<StationProvider>().selectStation(newStation);
+                                    .firstWhere((station) =>
+                                        station.name == newStationName);
+                                context
+                                    .read<StationProvider>()
+                                    .selectStation(newStation);
                                 // Reload forecast data for the new station
                                 _loadForecastData();
                               }
@@ -360,7 +392,8 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                       children: [
                         Icon(
                           Icons.place_outlined,
-                          color: isDarkMode ? Colors.grey[500] : Colors.grey[400],
+                          color:
+                              isDarkMode ? Colors.grey[500] : Colors.grey[400],
                           size: 14,
                         ),
                         const SizedBox(width: 6),
@@ -369,7 +402,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                             selectedStation.location,
                             style: GoogleFonts.poppins(
                               fontSize: 12,
-                              color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+                              color: isDarkMode
+                                  ? Colors.grey[400]
+                                  : Colors.grey[600],
                               fontWeight: FontWeight.w400,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -378,7 +413,8 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                         const SizedBox(width: 8),
                         Icon(
                           Icons.water_outlined,
-                          color: isDarkMode ? Colors.grey[500] : Colors.grey[400],
+                          color:
+                              isDarkMode ? Colors.grey[500] : Colors.grey[400],
                           size: 14,
                         ),
                         const SizedBox(width: 4),
@@ -386,7 +422,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                           'Normal: ${selectedStation.baselineWaterLevel.toStringAsFixed(2)}m',
                           style: GoogleFonts.poppins(
                             fontSize: 12,
-                            color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+                            color: isDarkMode
+                                ? Colors.grey[400]
+                                : Colors.grey[600],
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -453,7 +491,7 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                 final isSelected = selectedModel == model;
                 final isFirst = model == PredictionModel.values.first;
                 final isLast = model == PredictionModel.values.last;
-                
+
                 return Expanded(
                   child: GestureDetector(
                     onTap: () {
@@ -466,14 +504,18 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: isSelected 
-                            ? const Color(0xFF2E7D32) 
+                        color: isSelected
+                            ? const Color(0xFF2E7D32)
                             : Colors.transparent,
                         borderRadius: BorderRadius.only(
-                          topLeft: isFirst ? const Radius.circular(8) : Radius.zero,
-                          bottomLeft: isFirst ? const Radius.circular(8) : Radius.zero,
-                          topRight: isLast ? const Radius.circular(8) : Radius.zero,
-                          bottomRight: isLast ? const Radius.circular(8) : Radius.zero,
+                          topLeft:
+                              isFirst ? const Radius.circular(8) : Radius.zero,
+                          bottomLeft:
+                              isFirst ? const Radius.circular(8) : Radius.zero,
+                          topRight:
+                              isLast ? const Radius.circular(8) : Radius.zero,
+                          bottomRight:
+                              isLast ? const Radius.circular(8) : Radius.zero,
                         ),
                       ),
                       child: Center(
@@ -499,10 +541,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
     );
   }
 
-
-
   /// Shows detailed station information in a modal dialog
-  void _showStationDetailsModal(BuildContext context, station, bool isDarkMode) {
+  void _showStationDetailsModal(
+      BuildContext context, station, bool isDarkMode) {
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -532,19 +573,14 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildDetailRow(
-                  'Location', 
-                  station.location, 
-                  Icons.place_outlined, 
-                  isDarkMode
-                ),
+                _buildDetailRow('Location', station.location,
+                    Icons.place_outlined, isDarkMode),
                 const SizedBox(height: 16),
                 _buildDetailRow(
-                  'Coordinates', 
-                  '${station.latitude.toStringAsFixed(6)}, ${station.longitude.toStringAsFixed(6)}', 
-                  Icons.gps_fixed_outlined, 
-                  isDarkMode
-                ),
+                    'Coordinates',
+                    '${station.latitude.toStringAsFixed(6)}, ${station.longitude.toStringAsFixed(6)}',
+                    Icons.gps_fixed_outlined,
+                    isDarkMode),
                 const SizedBox(height: 20),
                 // Three-level Alarm System Section
                 Text(
@@ -556,13 +592,29 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _buildAlertLevelCard('Normal', '< ${station.baselineWaterLevel.toStringAsFixed(2)} m', const Color(0xFF4CAF50), isDarkMode),
+                _buildAlertLevelCard(
+                    'Normal',
+                    '< ${station.baselineWaterLevel.toStringAsFixed(2)} m',
+                    const Color(0xFF4CAF50),
+                    isDarkMode),
                 const SizedBox(height: 8),
-                _buildAlertLevelCard('Level 1 - Alert', '${station.alertLevel.toStringAsFixed(2)} m', const Color(0xFFFFC107), isDarkMode),
+                _buildAlertLevelCard(
+                    'Level 1 - Alert',
+                    '${station.alertLevel.toStringAsFixed(2)} m',
+                    const Color(0xFFFFC107),
+                    isDarkMode),
                 const SizedBox(height: 8),
-                _buildAlertLevelCard('Level 2 - Alarm', '${station.alarmLevel.toStringAsFixed(2)} m', const Color(0xFFFF9800), isDarkMode),
+                _buildAlertLevelCard(
+                    'Level 2 - Alarm',
+                    '${station.alarmLevel.toStringAsFixed(2)} m',
+                    const Color(0xFFFF9800),
+                    isDarkMode),
                 const SizedBox(height: 8),
-                _buildAlertLevelCard('Level 3 - Critical', '${station.criticalLevel.toStringAsFixed(2)} m', const Color(0xFFD32F2F), isDarkMode),
+                _buildAlertLevelCard(
+                    'Level 3 - Critical',
+                    '${station.criticalLevel.toStringAsFixed(2)} m',
+                    const Color(0xFFD32F2F),
+                    isDarkMode),
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -587,7 +639,9 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
                           'This station provides real-time water level monitoring for flood forecasting.',
                           style: GoogleFonts.poppins(
                             fontSize: 12,
-                            color: isDarkMode ? Colors.grey[300] : Colors.grey[700],
+                            color: isDarkMode
+                                ? Colors.grey[300]
+                                : Colors.grey[700],
                             height: 1.3,
                           ),
                         ),
@@ -616,7 +670,8 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
   }
 
   /// Builds a detail row for the station modal
-  Widget _buildDetailRow(String label, String value, IconData icon, bool isDarkMode) {
+  Widget _buildDetailRow(
+      String label, String value, IconData icon, bool isDarkMode) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -655,7 +710,8 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
   }
 
   /// Builds an alert level card for the station modal
-  Widget _buildAlertLevelCard(String level, String threshold, Color color, bool isDarkMode) {
+  Widget _buildAlertLevelCard(
+      String level, String threshold, Color color, bool isDarkMode) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -703,7 +759,8 @@ class _RiverForecastPageState extends State<RiverForecastPage> {
   void _showInfoDialog(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
-    final stationProvider = Provider.of<StationProvider>(context, listen: false);
+    final stationProvider =
+        Provider.of<StationProvider>(context, listen: false);
     final selectedStation = stationProvider.selectedStation;
 
     showDialog(

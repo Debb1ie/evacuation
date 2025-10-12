@@ -39,182 +39,322 @@ class ForecastCardItem extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Left side - Time and level info
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    forecast.timeLabel,
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isDarkMode ? Colors.white : Colors.black,
-                    ),
+            // Header: Time label and model badge
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  forecast.timeLabel,
+                  style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isDarkMode ? Colors.white : Colors.black,
                   ),
-                  // Show model type if available
-                  if (forecast.modelType != null) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2E7D32).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(0xFF2E7D32).withOpacity(0.3),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Text(
-                        forecast.modelDisplayName,
-                        style: GoogleFonts.poppins(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2E7D32),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Text(
-                    'River Level: ${forecast.riverLevel} m',
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      color: isDarkMode ? Colors.grey[300] : Colors.grey[700],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                ),
+                if (forecast.modelType != null)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: forecast.statusColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
+                      color: const Color(0xFF2E7D32).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: const Color(0xFF2E7D32).withOpacity(0.3),
+                        width: 0.5,
+                      ),
                     ),
                     child: Text(
-                      forecast.waterStatus,
+                      forecast.modelDisplayName,
                       style: GoogleFonts.poppins(
-                        fontSize: 12,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: forecast.statusColor,
+                        color: const Color(0xFF2E7D32),
                       ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
 
-            // Right side - Chart
-            Expanded(
-              flex: 1,
-              child: Container(
-                height: 80,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isDarkMode ? Colors.grey[800] : Colors.grey[100],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: CustomPaint(
-                  size: const Size(60, 30),
-                  painter: WaterLevelBarChartPainter(
-                    forecast: forecast,
-                    isDarkMode: isDarkMode,
-                  ),
-                ),
-              ),
-            ),
+            const SizedBox(height: 16),
+
+            // Main status indicator section
+            _buildStatusIndicator(isDarkMode),
+
+            const SizedBox(height: 16),
+
+            // Mini timeline
+            _buildMiniTimeline(isDarkMode),
           ],
         ),
       ),
     );
   }
+
+  /// Build the main status indicator with large water level display
+  Widget _buildStatusIndicator(bool isDarkMode) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: forecast.statusColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: forecast.statusColor.withOpacity(0.3),
+          width: 2,
+        ),
+      ),
+      child: Row(
+        children: [
+          // Left side: Icon and level
+          Expanded(
+            child: Row(
+              children: [
+                // Water droplet icon
+                Icon(
+                  Icons.water_drop,
+                  size: 32,
+                  color: forecast.statusColor,
+                ),
+                const SizedBox(width: 12),
+                
+                // Water level
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${forecast.riverLevel.toStringAsFixed(2)} m',
+                      style: GoogleFonts.poppins(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: forecast.statusColor,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Water Level',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          
+          // Right side: Status badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: forecast.statusColor,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              forecast.waterStatus.toUpperCase(),
+              style: GoogleFonts.poppins(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build mini timeline showing progression
+  Widget _buildMiniTimeline(bool isDarkMode) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Timeline label
+        Text(
+          'Progression',
+          style: GoogleFonts.poppins(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+          ),
+        ),
+        const SizedBox(height: 12),
+        
+        // Timeline points
+        SizedBox(
+          height: 60,
+          child: CustomPaint(
+            painter: MiniTimelinePainter(
+              forecast: forecast,
+              isDarkMode: isDarkMode,
+            ),
+            child: Container(),
+          ),
+        ),
+        
+        // Time labels positioned to match points
+        const SizedBox(height: 8),
+        _buildTimeLabels(isDarkMode),
+      ],
+    );
+  }
+
+  /// Build time labels positioned to match their points on the timeline
+  Widget _buildTimeLabels(bool isDarkMode) {
+    final allPredictions = forecast.allPredictions;
+    if (allPredictions == null || allPredictions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    // Define the time horizons in hours for positioning
+    const timeHorizons = {
+      '1h': 1.0,
+      '3h': 3.0,
+      '6h': 6.0,
+      '12h': 12.0,
+      '24h': 24.0,
+      '48h': 48.0,
+    };
+
+    // Create list of time labels with their positions
+    final labels = <MapEntry<double, String>>[
+      const MapEntry(0.0, 'Now'), // Current reading at position 0
+    ];
+    
+    for (final entry in allPredictions.entries) {
+      final timeInHours = timeHorizons[entry.key] ?? 0.0;
+      labels.add(MapEntry(timeInHours, entry.key));
+    }
+
+    // Sort by time
+    labels.sort((a, b) => a.key.compareTo(b.key));
+
+    const maxTimeHours = 48.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SizedBox(
+          height: 20,
+          child: Stack(
+            children: labels.map((label) {
+              final position = (label.key / maxTimeHours) * constraints.maxWidth;
+              final isLast = label.key == labels.last.key;
+              
+              return Positioned(
+                left: position,
+                child: Transform.translate(
+                  offset: const Offset(-10, 0), // Center the text
+                  child: SizedBox(
+                    width: 20,
+                    child: Text(
+                      label.value,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: isLast ? FontWeight.w600 : FontWeight.normal,
+                        color: isLast 
+                            ? forecast.statusColor 
+                            : (isDarkMode ? Colors.grey[500] : Colors.grey[600]),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
 }
 
-/// Custom painter for water level bar chart visualization
-class WaterLevelBarChartPainter extends CustomPainter {
+/// Simple mini timeline painter showing water level progression
+class MiniTimelinePainter extends CustomPainter {
   final RiverForecast forecast;
   final bool isDarkMode;
 
-  WaterLevelBarChartPainter({required this.forecast, required this.isDarkMode});
+  MiniTimelinePainter({required this.forecast, required this.isDarkMode});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
+    // Get real predictions from API
+    final allPredictions = forecast.allPredictions;
+    if (allPredictions == null || allPredictions.isEmpty) return;
 
-    // Get the number of bars to show based on time period
-    final int barsToShow = _getBarsToShow();
-    final double barWidth = size.width / (barsToShow * 2); // Space between bars
-    final double maxBarHeight = size.height * 0.8;
+    // Define the time horizons in hours for positioning
+    const timeHorizons = {
+      '1h': 1.0,
+      '3h': 3.0,
+      '6h': 6.0,
+      '12h': 12.0,
+      '24h': 24.0,
+      '48h': 48.0,
+    };
 
-    // Draw bars representing prediction periods
-    for (int i = 0; i < barsToShow; i++) {
-      final double x = i * (barWidth * 1.8) + barWidth * 0.2;
-
-      // Calculate bar height based on position and current forecast level
-      double barHeight;
-      Color barColor;
-
-      if (i == barsToShow - 1) {
-        // Current/target prediction bar
-        barHeight =
-            maxBarHeight * (forecast.riverLevel / 20.0); // Normalize to 20m max
-        barColor = forecast.statusColor;
-      } else {
-        // Historical/leading bars with slight variation
-        final variation = (i % 2 == 0) ? 0.9 : 1.1;
-        barHeight = (maxBarHeight * (forecast.riverLevel / 20.0)) * variation;
-        barColor = forecast.statusColor.withOpacity(0.6);
-      }
-
-      paint.color = barColor;
-
-      final rect = Rect.fromLTWH(
-        x,
-        size.height - barHeight,
-        barWidth,
-        barHeight,
-      );
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(2)),
-        paint,
-      );
+    // Create points with their actual time positions
+    // Start with "now" point (current reading at time 0)
+    final points = <MapEntry<double, double>>[
+      MapEntry(0.0, forecast.riverLevel), // Current reading at position 0
+    ];
+    
+    for (final entry in allPredictions.entries) {
+      final timeInHours = timeHorizons[entry.key] ?? 0.0;
+      points.add(MapEntry(timeInHours, entry.value));
     }
 
-    // Draw trend line if more than one bar
-    if (barsToShow > 1) {
-      _drawTrendLine(canvas, size, barsToShow, maxBarHeight);
-    }
+    if (points.isEmpty) return;
+
+    // Sort by time
+    points.sort((a, b) => a.key.compareTo(b.key));
+
+    // Calculate bounds for water level (Y-axis)
+    final waterLevels = points.map((p) => p.value).toList();
+    final minValue = waterLevels.reduce((a, b) => a < b ? a : b);
+    final maxValue = waterLevels.reduce((a, b) => a > b ? a : b);
+    final range = maxValue - minValue;
+    final displayMin = range > 0 ? minValue - range * 0.1 : minValue - 0.5;
+    final displayMax = range > 0 ? maxValue + range * 0.1 : maxValue + 0.5;
+
+    // Max time is 48 hours for positioning
+    const maxTimeHours = 48.0;
+
+    // Draw connecting line
+    _drawConnectingLine(canvas, size, points, displayMin, displayMax, maxTimeHours);
+    
+    // Draw points
+    _drawPoints(canvas, size, points, displayMin, displayMax, maxTimeHours);
   }
 
-  int _getBarsToShow() {
-    // Return number of bars based on prediction timeframe
-    if (forecast.timeLabel.contains('1 Hour')) return 1;
-    if (forecast.timeLabel.contains('3 Hour')) return 2;
-    if (forecast.timeLabel.contains('6 Hour')) return 3;
-    if (forecast.timeLabel.contains('12 Hour')) return 4;
-    if (forecast.timeLabel.contains('24 Hour')) return 5;
-    return 6; // 48 hours
-  }
-
-  void _drawTrendLine(
-      Canvas canvas, Size size, int barsToShow, double maxBarHeight) {
+  void _drawConnectingLine(
+    Canvas canvas,
+    Size size,
+    List<MapEntry<double, double>> points,
+    double minValue,
+    double maxValue,
+    double maxTimeHours,
+  ) {
+    if (points.length < 2) return;
+    
     final paint = Paint()
-      ..color = forecast.statusColor.withOpacity(0.8)
+      ..color = (isDarkMode ? Colors.grey[700] : Colors.grey[300])!
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
     final path = Path();
-    final double barWidth = size.width / (barsToShow * 2);
 
-    for (int i = 0; i < barsToShow; i++) {
-      final double x = i * (barWidth * 1.8) + barWidth * 0.6;
-      final variation = (i % 2 == 0) ? 0.9 : 1.1;
-      final double y = size.height -
-          (maxBarHeight * (forecast.riverLevel / 20.0)) * variation;
+    for (int i = 0; i < points.length; i++) {
+      final timeInHours = points[i].key;
+      final waterLevel = points[i].value;
+      
+      // X position based on time (0 to 48 hours)
+      final x = (timeInHours / maxTimeHours) * size.width;
+      
+      // Y position based on water level
+      final normalizedValue = (waterLevel - minValue) / (maxValue - minValue);
+      final y = size.height - (normalizedValue * size.height * 0.7) - size.height * 0.15;
 
       if (i == 0) {
         path.moveTo(x, y);
@@ -224,6 +364,61 @@ class WaterLevelBarChartPainter extends CustomPainter {
     }
 
     canvas.drawPath(path, paint);
+  }
+
+  void _drawPoints(
+    Canvas canvas,
+    Size size,
+    List<MapEntry<double, double>> points,
+    double minValue,
+    double maxValue,
+    double maxTimeHours,
+  ) {
+    for (int i = 0; i < points.length; i++) {
+      final timeInHours = points[i].key;
+      final waterLevel = points[i].value;
+      
+      // X position based on time (0 to 48 hours)
+      final x = (timeInHours / maxTimeHours) * size.width;
+      
+      // Y position based on water level
+      final normalizedValue = (waterLevel - minValue) / (maxValue - minValue);
+      final y = size.height - (normalizedValue * size.height * 0.7) - size.height * 0.15;
+
+      final isLast = i == points.length - 1;
+      final pointColor = isLast ? forecast.statusColor : (isDarkMode ? Colors.grey[600] : Colors.grey[400])!;
+      final pointSize = isLast ? 7.0 : 5.0;
+
+      // Draw point background (white/dark circle)
+      final bgPaint = Paint()
+        ..color = isDarkMode ? const Color(0xFF2A2A2A) : Colors.white
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(x, y), pointSize + 2, bgPaint);
+
+      // Draw point
+      final paint = Paint()
+        ..color = pointColor
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(x, y), pointSize, paint);
+
+      // Draw value label above point
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: waterLevel.toStringAsFixed(1),
+          style: TextStyle(
+            color: pointColor,
+            fontSize: 9,
+            fontWeight: isLast ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(x - textPainter.width / 2, y - pointSize - textPainter.height - 4),
+      );
+    }
   }
 
   @override

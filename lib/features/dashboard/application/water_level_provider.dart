@@ -43,12 +43,13 @@ class WaterLevelProvider with ChangeNotifier {
     }
   }
 
-  Future<void> fetchData() async {
+  Future<void> fetchData({int retryCount = 0}) async {
     final station = _currentStation;
     if (station == null) return;
     final obscd = stationToObscd[station.toUpperCase()];
     if (obscd == null) {
-      _error = 'Unknown station';
+      _error = 'Unknown station: $station';
+      debugPrint('❌ Unknown station: $station');
       notifyListeners();
       return;
     }
@@ -58,8 +59,24 @@ class WaterLevelProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      debugPrint('🌊 Fetching water level for station: $station (obscd: $obscd)');
       // Retrieve the last six 10-minute samples (~1h).
       final list = await _apiClient.fetchRecent(obscd, 6);
+      
+      if (list.isEmpty) {
+        debugPrint('⚠️ No data received for station $station');
+        if (retryCount < 2) {
+          debugPrint('🔄 Retrying... (attempt ${retryCount + 1}/2)');
+          await Future.delayed(Duration(seconds: 2));
+          return fetchData(retryCount: retryCount + 1);
+        }
+        _error = 'No water level data available for this station at this time. The station may be offline or experiencing connectivity issues.';
+        _isLoading = false;
+        notifyListeners();
+        return;
+      }
+      
+      debugPrint('✅ Received ${list.length} water level data points');
       final parsed = list.map((e) {
         final raw = e['wl'].toString();
         final cleaned = raw.replaceAll(RegExp(r'[^0-9.\-+]'), '');
@@ -76,8 +93,39 @@ class WaterLevelProvider with ChangeNotifier {
       }).toList()
         ..sort((a, b) => a.time.compareTo(b.time));
       _points = parsed;
+      debugPrint('✅ Successfully parsed ${_points.length} water level points');
+    } on TimeoutException catch (e) {
+      debugPrint('⏱️ Water level fetch timeout: $e');
+      if (retryCount < 2) {
+        debugPrint('🔄 Retrying after timeout... (attempt ${retryCount + 1}/2)');
+        await Future.delayed(Duration(seconds: 3));
+        return fetchData(retryCount: retryCount + 1);
+      }
+      _error = 'Connection timeout: Unable to reach PAGASA server. Please check your internet connection and try again.';
     } catch (e) {
-      _error = 'Failed to fetch water levels';
+      debugPrint('❌ Water level fetch error: $e');
+      debugPrint('❌ Error type: ${e.runtimeType}');
+      if (retryCount < 2) {
+        debugPrint('🔄 Retrying after error... (attempt ${retryCount + 1}/2)');
+        await Future.delayed(Duration(seconds: 2));
+        return fetchData(retryCount: retryCount + 1);
+      }
+      
+      // Provide more specific error messages
+      String errorMessage;
+      if (e.toString().contains('Failed to fetch') || e.toString().contains('ClientException')) {
+        errorMessage = 'Unable to connect to PAGASA server. This may be due to:\n'
+            '• Server maintenance or downtime\n'
+            '• Network connectivity issues\n'
+            '• CORS restrictions (try using a mobile device instead of web browser)';
+      } else if (e.toString().contains('SocketException')) {
+        errorMessage = 'No internet connection. Please check your network and try again.';
+      } else if (e.toString().contains('FormatException')) {
+        errorMessage = 'Received invalid data from server. The API format may have changed.';
+      } else {
+        errorMessage = 'Failed to load water level data: ${e.toString().replaceAll('Exception: ', '')}';
+      }
+      _error = errorMessage;
     } finally {
       _isLoading = false;
       notifyListeners();

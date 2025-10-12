@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Client to fetch water-level time series from PAGASA Flood Forecasting API.
@@ -20,28 +22,46 @@ class WaterApiClient {
   /// Returns a JSON array of objects with fields including `timestr` and `wl`.
   Future<List<Map<String, dynamic>>> fetchDetail(
       String obscd, String ymdhm) async {
-    final response = await _client.post(detailListUri,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'X-Requested-With': 'XMLHttpRequest',
-          'isajax': 'true',
+    debugPrint('📡 WaterApiClient: Fetching detail_list for obscd=$obscd, ymdhm=$ymdhm');
+    debugPrint('📡 WaterApiClient: POST ${detailListUri}');
+
+    try {
+      final response = await _client.post(detailListUri,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
+            'isajax': 'true',
+          },
+          body: {
+            'obscd': obscd,
+            'ymdhm': ymdhm,
+          }).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          debugPrint('⏱️ WaterApiClient: Request timed out after 30 seconds');
+          throw TimeoutException('Request timed out after 30 seconds');
         },
-        body: {
-          'obscd': obscd,
-          'ymdhm': ymdhm,
-        });
+      );
 
-    if (response.statusCode != 200) {
-      throw http.ClientException(
-          'detail_list returned ${response.statusCode}: ${response.body}');
-    }
+      debugPrint('📡 WaterApiClient: Response status: ${response.statusCode}');
 
-    final decoded = json.decode(response.body);
-    if (decoded is List) {
-      return List<Map<String, dynamic>>.from(
-          decoded.map((e) => Map<String, dynamic>.from(e)));
+      if (response.statusCode != 200) {
+        final errorMsg = 'detail_list returned ${response.statusCode}: ${response.body}';
+        debugPrint('❌ WaterApiClient: $errorMsg');
+        throw http.ClientException(errorMsg);
+      }
+
+      final decoded = json.decode(response.body);
+      if (decoded is List) {
+        debugPrint('✅ WaterApiClient: Successfully decoded ${decoded.length} items');
+        return List<Map<String, dynamic>>.from(
+            decoded.map((e) => Map<String, dynamic>.from(e)));
+      }
+      throw const FormatException('Unexpected JSON structure from detail_list');
+    } catch (e) {
+      debugPrint('❌ WaterApiClient: Exception during fetchDetail: $e');
+      rethrow;
     }
-    throw const FormatException('Unexpected JSON structure from detail_list');
   }
 
   /// Helper to format [DateTime] to ymdhm (YYYYMMDDHHmm).
