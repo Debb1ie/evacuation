@@ -7,7 +7,6 @@ import 'package:marikina_flood_forecast/features/profile/presentation/pages/upda
 import 'package:marikina_flood_forecast/features/profile/presentation/widgets/settings_toggle_tile.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/change_password_page.dart';
 import 'package:marikina_flood_forecast/features/profile/presentation/pages/weather_info_page.dart';
-import 'package:marikina_flood_forecast/features/notification/presentation/pages/notification_settings_page.dart';
 import 'package:go_router/go_router.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -25,22 +24,13 @@ class ProfilePage extends StatelessWidget {
               padding: const EdgeInsets.all(16.0),
               children: [
                 _buildSectionHeader('Notifications'),
-                SettingsToggleTile(
-                  title: 'Email Alerts',
-                  value: model.emailAlerts,
-                  onChanged: model.setEmailAlerts,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    'Manage email and push alerts in Advanced Notification Settings.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
-                SettingsToggleTile(
-                  title: 'SMS Alerts',
-                  value: model.smsAlerts,
-                  onChanged: model.setSmsAlerts,
-                ),
-                SettingsToggleTile(
-                  title: 'Push Notifications',
-                  value: model.pushNotifications,
-                  onChanged: model.setPushNotifications,
-                ),
-                const SizedBox(height: 8),
                 _buildAccountButton(context, 'Advanced Notification Settings', () {
                   context.push('/notification-settings');
                 }),
@@ -180,7 +170,7 @@ class ProfilePage extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             color:
-                isSelected ? colorScheme.primary.withOpacity(0.1) : Colors.transparent,
+                isSelected ? colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
             border: Border.all(
               color: isSelected ? colorScheme.primary : colorScheme.outline,
             ),
@@ -193,7 +183,7 @@ class ProfilePage extends StatelessWidget {
                 icon,
                 color: isSelected
                     ? colorScheme.primary
-                    : colorScheme.onSurface.withOpacity(0.6),
+                    : colorScheme.onSurface.withValues(alpha: 0.6),
               ),
               const SizedBox(height: 8),
               Text(

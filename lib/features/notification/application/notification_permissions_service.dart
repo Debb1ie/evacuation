@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:permission_handler/permission_handler.dart' as permission_handler;
 
 /// Service for handling notification permissions
 class NotificationPermissionsService extends ChangeNotifier {
@@ -18,11 +18,11 @@ class NotificationPermissionsService extends ChangeNotifier {
 
     try {
       // Check notification permission
-      final notificationStatus = await Permission.notification.status;
+      final notificationStatus = await permission_handler.Permission.notification.status;
       _notificationsPermission = notificationStatus.isGranted;
 
       // Check location permission (needed for location-based alerts)
-      final locationStatus = await Permission.location.status;
+      final locationStatus = await permission_handler.Permission.location.status;
       _locationPermission = locationStatus.isGranted;
 
     } catch (e) {
@@ -41,7 +41,7 @@ class NotificationPermissionsService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final status = await Permission.notification.request();
+      final status = await permission_handler.Permission.notification.request();
       _notificationsPermission = status.isGranted;
 
       if (!status.isGranted) {
@@ -67,7 +67,7 @@ class NotificationPermissionsService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final status = await Permission.location.request();
+      final status = await permission_handler.Permission.location.request();
       _locationPermission = status.isGranted;
 
       if (!status.isGranted) {
@@ -99,7 +99,7 @@ class NotificationPermissionsService extends ChangeNotifier {
 
   /// Open app settings
   Future<void> openAppSettings() async {
-    await openAppSettings();
+    await permission_handler.openAppSettings();
   }
 
   /// Show permission rationale dialog

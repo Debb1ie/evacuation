@@ -99,7 +99,6 @@ class NotificationSettings extends Equatable {
   final bool systemNotificationsEnabled;
   final bool emailNotificationsEnabled;
   final bool pushNotificationsEnabled;
-  final bool smsNotificationsEnabled;
   final String? selectedStationId;
   final DateTime? quietHoursStart;
   final DateTime? quietHoursEnd;
@@ -115,7 +114,6 @@ class NotificationSettings extends Equatable {
     this.systemNotificationsEnabled = true,
     this.emailNotificationsEnabled = false,
     this.pushNotificationsEnabled = true,
-    this.smsNotificationsEnabled = false,
     this.selectedStationId,
     this.quietHoursStart,
     this.quietHoursEnd,
@@ -133,10 +131,11 @@ class NotificationSettings extends Equatable {
     bool? systemNotificationsEnabled,
     bool? emailNotificationsEnabled,
     bool? pushNotificationsEnabled,
-    bool? smsNotificationsEnabled,
     String? selectedStationId,
     DateTime? quietHoursStart,
     DateTime? quietHoursEnd,
+    bool clearQuietHoursStart = false,
+    bool clearQuietHoursEnd = false,
     bool? soundEnabled,
     bool? vibrationEnabled,
     String? selectedSoundUri,
@@ -149,10 +148,13 @@ class NotificationSettings extends Equatable {
       systemNotificationsEnabled: systemNotificationsEnabled ?? this.systemNotificationsEnabled,
       emailNotificationsEnabled: emailNotificationsEnabled ?? this.emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled ?? this.pushNotificationsEnabled,
-      smsNotificationsEnabled: smsNotificationsEnabled ?? this.smsNotificationsEnabled,
       selectedStationId: selectedStationId ?? this.selectedStationId,
-      quietHoursStart: quietHoursStart ?? this.quietHoursStart,
-      quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
+      quietHoursStart: clearQuietHoursStart
+          ? null
+          : (quietHoursStart ?? this.quietHoursStart),
+      quietHoursEnd: clearQuietHoursEnd
+          ? null
+          : (quietHoursEnd ?? this.quietHoursEnd),
       soundEnabled: soundEnabled ?? this.soundEnabled,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       selectedSoundUri: selectedSoundUri ?? this.selectedSoundUri,
@@ -191,7 +193,6 @@ class NotificationSettings extends Equatable {
         systemNotificationsEnabled,
         emailNotificationsEnabled,
         pushNotificationsEnabled,
-        smsNotificationsEnabled,
         selectedStationId,
         quietHoursStart,
         quietHoursEnd,

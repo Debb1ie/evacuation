@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class NotificationService extends ChangeNotifier {
   static const String _settingsKey = 'notification_settings';
   static const String _selectedStationKey = 'selected_station';
+  static const String _quietHoursStartKey = 'quiet_hours_start';
+  static const String _quietHoursEndKey = 'quiet_hours_end';
 
   NotificationSettings _settings = const NotificationSettings();
   String? _selectedStationId;
@@ -23,6 +25,9 @@ class NotificationService extends ChangeNotifier {
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
 
+    final quietHoursStartString = prefs.getString(_quietHoursStartKey);
+    final quietHoursEndString = prefs.getString(_quietHoursEndKey);
+
     _settings = NotificationSettings(
       hourlyUpdatesEnabled: prefs.getBool('hourly_updates') ?? true,
       warningAlertsEnabled: prefs.getBool('warning_alerts') ?? true,
@@ -30,8 +35,9 @@ class NotificationService extends ChangeNotifier {
       systemNotificationsEnabled: prefs.getBool('system_notifications') ?? true,
       emailNotificationsEnabled: prefs.getBool('email_notifications') ?? false,
       pushNotificationsEnabled: prefs.getBool('push_notifications') ?? true,
-      smsNotificationsEnabled: prefs.getBool('sms_notifications') ?? false,
       selectedStationId: prefs.getString(_selectedStationKey),
+      quietHoursStart: _parseTimeOfDay(quietHoursStartString),
+      quietHoursEnd: _parseTimeOfDay(quietHoursEndString),
       soundEnabled: prefs.getBool('sound_enabled') ?? true,
       vibrationEnabled: prefs.getBool('vibration_enabled') ?? true,
       selectedSoundUri: prefs.getString(_kSelectedSoundUriKey),
@@ -52,7 +58,6 @@ class NotificationService extends ChangeNotifier {
     await prefs.setBool('system_notifications', newSettings.systemNotificationsEnabled);
     await prefs.setBool('email_notifications', newSettings.emailNotificationsEnabled);
     await prefs.setBool('push_notifications', newSettings.pushNotificationsEnabled);
-    await prefs.setBool('sms_notifications', newSettings.smsNotificationsEnabled);
     await prefs.setBool('sound_enabled', newSettings.soundEnabled);
     await prefs.setBool('vibration_enabled', newSettings.vibrationEnabled);
     if (newSettings.selectedSoundUri != null) {
@@ -64,6 +69,22 @@ class NotificationService extends ChangeNotifier {
       await prefs.setString(_kSelectedSoundTitleKey, newSettings.selectedSoundTitle!);
     } else {
       await prefs.remove(_kSelectedSoundTitleKey);
+    }
+    if (newSettings.quietHoursStart != null) {
+      await prefs.setString(
+        _quietHoursStartKey,
+        _formatTimeOfDay(newSettings.quietHoursStart!),
+      );
+    } else {
+      await prefs.remove(_quietHoursStartKey);
+    }
+    if (newSettings.quietHoursEnd != null) {
+      await prefs.setString(
+        _quietHoursEndKey,
+        _formatTimeOfDay(newSettings.quietHoursEnd!),
+      );
+    } else {
+      await prefs.remove(_quietHoursEndKey);
     }
 
     if (newSettings.selectedStationId != null) {
@@ -111,12 +132,14 @@ class NotificationService extends ChangeNotifier {
     bool? systemNotificationsEnabled,
     bool? emailNotificationsEnabled,
     bool? pushNotificationsEnabled,
-    bool? smsNotificationsEnabled,
     String? selectedStationId,
     bool? soundEnabled,
     bool? vibrationEnabled,
     String? selectedSoundUri,
     String? selectedSoundTitle,
+    DateTime? quietHoursStart,
+    DateTime? quietHoursEnd,
+    bool clearQuietHours = false,
   }) async {
     final newSettings = _settings.copyWith(
       hourlyUpdatesEnabled: hourlyUpdatesEnabled,
@@ -125,12 +148,15 @@ class NotificationService extends ChangeNotifier {
       systemNotificationsEnabled: systemNotificationsEnabled,
       emailNotificationsEnabled: emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled,
-      smsNotificationsEnabled: smsNotificationsEnabled,
       selectedStationId: selectedStationId,
       soundEnabled: soundEnabled,
       vibrationEnabled: vibrationEnabled,
       selectedSoundUri: selectedSoundUri,
       selectedSoundTitle: selectedSoundTitle,
+      quietHoursStart: quietHoursStart,
+      quietHoursEnd: quietHoursEnd,
+      clearQuietHoursStart: clearQuietHours,
+      clearQuietHoursEnd: clearQuietHours,
     );
 
     await saveSettings(newSettings);
@@ -178,19 +204,31 @@ class NotificationService extends ChangeNotifier {
     if (_settings.emailNotificationsEnabled) {
       methods.add(NotificationDeliveryMethod.email);
     }
-    if (_settings.smsNotificationsEnabled) {
-      methods.add(NotificationDeliveryMethod.sms);
-    }
 
     return methods;
+  }
+
+  DateTime? _parseTimeOfDay(String? value) {
+    if (value == null) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, hour, minute);
+  }
+
+  String _formatTimeOfDay(DateTime time) {
+    final twoDigits = (int n) => n.toString().padLeft(2, '0');
+    return '${twoDigits(time.hour)}:${twoDigits(time.minute)}';
   }
 }
 
 /// Delivery methods for notifications
 enum NotificationDeliveryMethod {
   push('Push Notification'),
-  email('Email'),
-  sms('SMS');
+  email('Email');
 
   const NotificationDeliveryMethod(this.displayName);
   final String displayName;

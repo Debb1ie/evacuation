@@ -65,29 +65,45 @@ async function fetchNotificationPreferences(): Promise<NotificationPreference[]>
   return data ?? [];
 }
 
-async function fetchPrediction(stationId: string): Promise<StationPrediction | null> {
-  const response = await fetch(`${RIVER_API_BASE}/predict`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model_type: "full",
-      lookback_hours: 72,
-    }),
-  });
 
-  if (!response.ok) {
-    throw new Error(`Predict endpoint responded with ${response.status}`);
+async function fetchPrediction(stationId: string): Promise<StationPrediction | null> {
+  const maxAttempts = 3;
+  const baseDelayMs = 1000;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(`${RIVER_API_BASE}/predict`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model_type: "full",
+          lookback_hours: 72,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Predict endpoint responded with ${response.status}`);
+      }
+
+      const payload = (await response.json()) as PredictionResponse;
+
+      const match = payload.predictions.find(
+        (prediction) => prediction.station.toLowerCase().replace(/\s+/g, "_") === stationId.toLowerCase(),
+      );
+
+      return match ?? null;
+    } catch (error) {
+      console.error(`Attempt ${attempt}/${maxAttempts} failed for station ${stationId}: ${(error as Error).message}`);
+      if (attempt === maxAttempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs * attempt));
+    }
   }
 
-  const payload = (await response.json()) as PredictionResponse;
-
-  const match = payload.predictions.find(
-    (prediction) => prediction.station.toLowerCase().replace(/\s+/g, "_") === stationId.toLowerCase(),
-  );
-
-  return match ?? null;
+  return null;
 }
 
 function buildInsight(prediction: StationPrediction): string {
@@ -214,23 +230,75 @@ serve(async (request) => {
 
     const results: Record<string, string> = {};
 
+    // Fetch predictions once per unique station to avoid repeated API calls
+    const stationIdToApiName: Record<string, string> = {
+      tumana_bridge: "TUMANA",
+      san_mateo: "SAN MATEO",
+      nangka: "NANGKA",
+      sto_nino: "STO NINO",
+      montalban: "MONTALBAN",
+    };
+
+    const uniqueStations = Array.from(
+      new Set(
+        preferences.map((pref) => stationIdToApiName[pref.station_id] ?? pref.station_id),
+      ),
+    );
+    const stationPredictionCache = new Map<string, StationPrediction | null>();
+    const stationPredictionErrors = new Map<string, string>();
+    const stationResults: Record<string, string> = {};
+
+    await Promise.all(
+      uniqueStations.map(async (stationId) => {
+        try {
+          console.log(`Fetching prediction for station ${stationId}`);
+          const prediction = await fetchPrediction(stationId);
+          stationPredictionCache.set(stationId, prediction);
+          if (!prediction) {
+            const message = `No prediction data returned for ${stationId}`;
+            stationPredictionErrors.set(stationId, message);
+            stationResults[stationId] = message;
+            console.warn(message);
+          } else {
+            stationResults[stationId] = `Fetched predictions (current_level=${prediction.current_level ?? "null"})`;
+          }
+        } catch (err) {
+          const errorMessage = `Station ${stationId} prediction failed: ${(err as Error).message}`;
+          stationPredictionCache.set(stationId, null);
+          stationPredictionErrors.set(stationId, errorMessage);
+          stationResults[stationId] = errorMessage;
+          console.error(errorMessage);
+        }
+      }),
+    );
+
     for (const preference of preferences) {
       try {
-        const prediction = await fetchPrediction(preference.station_id);
-        if (!prediction) {
-          results[preference.user_id] = "No prediction for station";
+        const apiStationId = stationIdToApiName[preference.station_id] ?? preference.station_id;
+        console.log(`Processing user ${preference.user_id} <${preference.email}> for station ${preference.station_id} (API: ${apiStationId})`);
+
+        const cachedPrediction = stationPredictionCache.get(apiStationId);
+        if (!cachedPrediction) {
+          const fallback = stationPredictionErrors.get(apiStationId) ?? "Prediction unavailable";
+          console.warn(`User ${preference.user_id}: ${fallback}`);
+          results[preference.user_id] = fallback;
           continue;
         }
 
-        await sendEmail(preference, prediction);
-        results[preference.user_id] = "Email sent";
+        await sendEmail(preference, cachedPrediction);
+        const successMessage = `Email sent to ${preference.email}`;
+        console.log(`User ${preference.user_id}: ${successMessage}`);
+        results[preference.user_id] = successMessage;
       } catch (err) {
-        console.error(`Failed to send email for user ${preference.user_id}:`, err);
-        results[preference.user_id] = `Error: ${(err as Error).message}`;
+        const errorMessage = `Error: ${(err as Error).message}`;
+        console.error(`Failed to send email for user ${preference.user_id} <${preference.email}>:`, err);
+        results[preference.user_id] = errorMessage;
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, results }), {
+    console.log("Hourly email run complete", { users: results, stations: stationResults });
+
+    return new Response(JSON.stringify({ ok: true, results, stations: stationResults }), {
       headers: { "Content-Type": "application/json" },
     });
   } catch (error) {

@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:go_router/go_router.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
-import '../../application/email_notification_service.dart';
+import '../../application/notification_permissions_service.dart';
 import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Notification settings page for configuring notification preferences
 class NotificationSettingsPage extends StatefulWidget {
@@ -22,13 +20,37 @@ class NotificationSettingsPage extends StatefulWidget {
 class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   static const MethodChannel _ringtoneChannel =
       MethodChannel('com.example.marikina_flood_forecast/ringtone_picker');
-  bool _isSendingEmail = false;
+
+  bool _quietHoursEnabled = false;
+  TimeOfDay _startTime = const TimeOfDay(hour: 22, minute: 0);
+  TimeOfDay _endTime = const TimeOfDay(hour: 6, minute: 0);
+
   @override
   void initState() {
     super.initState();
     // Load settings when page opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<NotificationService>().loadSettings();
+      _initializeSettings();
+      context.read<NotificationPermissionsService>().checkPermissions();
+    });
+  }
+
+  Future<void> _initializeSettings() async {
+    final notificationService = context.read<NotificationService>();
+    await notificationService.loadSettings();
+    final settings = notificationService.settings;
+
+    if (!mounted) return;
+
+    setState(() {
+      _quietHoursEnabled =
+          settings.quietHoursStart != null && settings.quietHoursEnd != null;
+      if (settings.quietHoursStart != null) {
+        _startTime = TimeOfDay.fromDateTime(settings.quietHoursStart!);
+      }
+      if (settings.quietHoursEnd != null) {
+        _endTime = TimeOfDay.fromDateTime(settings.quietHoursEnd!);
+      }
     });
   }
 
@@ -40,8 +62,8 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         backgroundColor: Theme.of(context).primaryColor,
         foregroundColor: Colors.white,
       ),
-      body: Consumer<NotificationService>(
-        builder: (context, notificationService, child) {
+      body: Consumer2<NotificationService, NotificationPermissionsService>(
+        builder: (context, notificationService, permissionService, child) {
           final settings = notificationService.settings;
           final selectedStation = notificationService.getSelectedStation();
 
@@ -57,7 +79,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   children: [
                     _buildSwitchTile(
                       title: 'Hourly Updates',
-                      subtitle: 'Receive water level updates every hour',
+                      subtitle: const Text('Receive water level updates every hour'),
                       value: settings.hourlyUpdatesEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -82,16 +104,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   children: [
                     _buildSwitchTile(
                       title: 'Critical Flood Warnings',
-                      subtitle: 'Alerts when water levels reach critical thresholds',
+                      subtitle: const Text('Alerts when water levels reach critical thresholds'),
                       value: settings.criticalAlertsEnabled,
                       onChanged: (value) => _updateSetting(
-                          context,
-                          criticalAlertsEnabled: value,
+                        context,
+                        criticalAlertsEnabled: value,
                       ),
                     ),
                     _buildSwitchTile(
                       title: 'Flash Flood Alerts',
-                      subtitle: 'Immediate alerts for sudden flood events',
+                      subtitle: const Text('Immediate alerts for sudden flood events'),
                       value: settings.warningAlertsEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -108,31 +130,18 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                   context,
                   title: '📱 Delivery Methods',
                   children: [
-                    _buildSwitchTile(
-                      title: 'Push Notifications',
-                      subtitle: 'Receive notifications on this device',
-                      value: settings.pushNotificationsEnabled,
-                      onChanged: (value) => _updateSetting(
-                        context,
-                        pushNotificationsEnabled: value,
-                      ),
+                    _buildPushToggle(
+                      context,
+                      settings: settings,
+                      permissionService: permissionService,
                     ),
                     _buildSwitchTile(
                       title: 'Email Notifications',
-                      subtitle: 'Receive alerts via email',
+                      subtitle: const Text('Receive alerts via email'),
                       value: settings.emailNotificationsEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
                         emailNotificationsEnabled: value,
-                      ),
-                    ),
-                    _buildSwitchTile(
-                      title: 'SMS Alerts',
-                      subtitle: 'Receive text message alerts',
-                      value: settings.smsNotificationsEnabled,
-                      onChanged: (value) => _updateSetting(
-                        context,
-                        smsNotificationsEnabled: value,
                       ),
                     ),
                   ],
@@ -158,7 +167,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     ),
                     _buildSwitchTile(
                       title: 'Vibration',
-                      subtitle: 'Vibrate on notifications',
+                      subtitle: const Text('Vibrate on notifications'),
                       value: settings.vibrationEnabled,
                       onChanged: (value) => _updateSetting(
                         context,
@@ -166,59 +175,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      'Note: Notifications respect quiet hours (10:00 PM - 6:00 AM)',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
-                      ),
-                    ),
+                    _buildQuietHoursSection(context),
                   ],
                 ),
 
                 const SizedBox(height: 32),
-
-                const SizedBox(height: 16),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _isSendingEmail
-                        ? null
-                        : () => _sendTestEmail(context),
-                    icon: _isSendingEmail
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.email_outlined),
-                    label: Text(
-                      _isSendingEmail ? 'Sending...' : 'Send Test Email',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blueGrey.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Test Button (for debugging)
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showTestNotification(context),
-                    icon: const Icon(Icons.bug_report),
-                    label: const Text('Test Notification'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
 
                 const SizedBox(height: 16),
 
@@ -267,16 +228,79 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
 
   Widget _buildSwitchTile({
     required String title,
-    required String subtitle,
+    required Widget subtitle,
     required bool value,
-    required ValueChanged<bool> onChanged,
+    required ValueChanged<bool>? onChanged,
   }) {
+    final theme = Theme.of(context);
     return SwitchListTile(
       title: Text(title),
-      subtitle: Text(subtitle),
+      subtitle: subtitle,
       value: value,
       onChanged: onChanged,
-      activeColor: Theme.of(context).primaryColor,
+      activeThumbColor: theme.colorScheme.primary,
+      activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+    );
+  }
+
+  Widget _buildPushToggle(
+    BuildContext context, {
+    required NotificationSettings settings,
+    required NotificationPermissionsService permissionService,
+  }) {
+    final theme = Theme.of(context);
+    final notificationService = context.read<NotificationService>();
+    final isPermissionGranted = permissionService.notificationsPermission;
+    final bool value = isPermissionGranted && settings.pushNotificationsEnabled;
+
+    return SwitchListTile(
+      title: const Text('Push Notifications'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isPermissionGranted
+                ? 'Receive notifications on this device'
+                : 'Enable system notifications to receive alerts',
+          ),
+          if (!isPermissionGranted)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  await permissionService.openAppSettings();
+                  if (!mounted) return;
+                  await permissionService.checkPermissions();
+                  setState(() {});
+                },
+                child: const Text('Open system settings'),
+              ),
+            ),
+        ],
+      ),
+      value: value,
+      onChanged: (shouldEnable) async {
+        if (shouldEnable) {
+          if (!permissionService.notificationsPermission) {
+            final granted = await permissionService.requestNotificationPermission();
+            if (!granted) {
+              await permissionService.openAppSettings();
+              if (!mounted) return;
+              await permissionService.checkPermissions();
+              setState(() {});
+              return;
+            }
+          }
+          await notificationService.updateSetting(pushNotificationsEnabled: true);
+        } else {
+          await notificationService.updateSetting(pushNotificationsEnabled: false);
+        }
+
+        if (!mounted) return;
+        setState(() {});
+      },
+      activeThumbColor: theme.colorScheme.primary,
+      activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
     );
   }
 
@@ -312,10 +336,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     bool? criticalAlertsEnabled,
     bool? emailNotificationsEnabled,
     bool? pushNotificationsEnabled,
-    bool? smsNotificationsEnabled,
     String? selectedStationId,
     bool? soundEnabled,
     bool? vibrationEnabled,
+    DateTime? quietHoursStart,
+    DateTime? quietHoursEnd,
+    bool clearQuietHours = false,
   }) {
     context.read<NotificationService>().updateSetting(
       hourlyUpdatesEnabled: hourlyUpdatesEnabled,
@@ -323,10 +349,12 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       criticalAlertsEnabled: criticalAlertsEnabled,
       emailNotificationsEnabled: emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled,
-      smsNotificationsEnabled: smsNotificationsEnabled,
       selectedStationId: selectedStationId,
       soundEnabled: soundEnabled,
       vibrationEnabled: vibrationEnabled,
+      quietHoursStart: quietHoursStart,
+      quietHoursEnd: quietHoursEnd,
+      clearQuietHours: clearQuietHours,
     );
   }
 
@@ -375,94 +403,144 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     context.pop();
   }
 
-  void _showTestNotification(BuildContext context) async {
-    final notificationService = context.read<NotificationService>();
-    final settings = notificationService.settings;
-    final selectedStation = notificationService.getSelectedStation();
+  Widget _buildQuietHoursSection(BuildContext context) {
+    final theme = Theme.of(context);
 
-    if (selectedStation == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a station first.')),
-      );
-      return;
-    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          title: const Text('Quiet Hours'),
+          subtitle: const Text('Pause notifications during selected hours'),
+          value: _quietHoursEnabled,
+          onChanged: (value) {
+            setState(() {
+              _quietHoursEnabled = value;
+            });
 
-    // Ensure system notification permission is granted
-    final permissionStatus = await Permission.notification.request();
-    if (!permissionStatus.isGranted) {
-      if (permissionStatus.isPermanentlyDenied) {
-        await openAppSettings();
-      }
-      return;
-    }
+            if (!value) {
+              _updateSetting(context, clearQuietHours: true);
+            } else {
+              _persistQuietHours(context);
+            }
+          },
+          activeThumbColor: theme.colorScheme.primary,
+          activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+        ),
+        if (_quietHoursEnabled) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildTimePickerCard(
+                  context,
+                  label: 'Start',
+                  time: _startTime,
+                  onTap: () => _pickTime(context, isStart: true),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildTimePickerCard(
+                  context,
+                  label: 'End',
+                  time: _endTime,
+                  onTap: () => _pickTime(context, isStart: false),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Notifications are muted between ${_formatTimeOfDay(_startTime)} and ${_formatTimeOfDay(_endTime)}.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+            ),
+          ),
+        ] else
+          Text(
+            'Notifications are currently allowed at all hours.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+            ),
+          ),
+      ],
+    );
+  }
 
-    // Send real-time water level notification for the selected station
-    try {
-      final notificationManager = NotificationManager();
-      await notificationManager.initialize();
-      await notificationManager.sendHourlyUpdateNotification(
-        selectedStation.id,
-        androidSoundUri: settings.selectedSoundUri,
-      );
-    } catch (e) {
-      debugPrint('Could not send system notification: $e');
+  Widget _buildTimePickerCard(
+    BuildContext context, {
+    required String label,
+    required TimeOfDay time,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: theme.dividerColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              _formatTimeOfDay(time),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickTime(BuildContext context, {required bool isStart}) async {
+    final initialTime = isStart ? _startTime : _endTime;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _startTime = picked;
+        } else {
+          _endTime = picked;
+        }
+      });
+
+      _persistQuietHours(context);
     }
   }
 
-  Future<void> _sendTestEmail(BuildContext context) async {
-    final notificationService = context.read<NotificationService>();
-    final emailService = context.read<EmailNotificationService>();
-    final selectedStation = notificationService.getSelectedStation();
-    final userEmail = Supabase.instance.client.auth.currentUser?.email;
+  void _persistQuietHours(BuildContext context) {
+    final startDateTime = _timeOfDayToDateTime(_startTime);
+    final endDateTime = _timeOfDayToDateTime(_endTime);
 
-    if (selectedStation == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a station before sending an email.')),
-      );
-      return;
-    }
+    _updateSetting(
+      context,
+      quietHoursStart: _quietHoursEnabled ? startDateTime : null,
+      quietHoursEnd: _quietHoursEnabled ? endDateTime : null,
+      clearQuietHours: !_quietHoursEnabled,
+    );
+  }
 
-    if (userEmail == null || userEmail.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to send email: no authenticated user email found.')),
-      );
-      return;
-    }
+  DateTime _timeOfDayToDateTime(TimeOfDay time) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  }
 
-    setState(() => _isSendingEmail = true);
-    try {
-      final result = await emailService.sendTestEmail(
-        station: selectedStation,
-        recipientEmail: userEmail,
-      );
-      if (!mounted) return;
-      final levelDisplay = result.waterLevel != null
-          ? '${result.waterLevel!.toStringAsFixed(2)} m'
-          : 'Not Available';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Test email sent to $userEmail for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}). Check the forecast card for the 1-hour outlook.',
-          ),
-        ),
-      );
-    } on EmailNotificationException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to send email: $e')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSendingEmail = false);
-      }
-    }
+  String _formatTimeOfDay(TimeOfDay time) {
+    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '$hour:$minute $period';
   }
 }

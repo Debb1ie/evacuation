@@ -12,13 +12,56 @@ import 'package:marikina_flood_forecast/features/notification/application/notifi
 import 'package:marikina_flood_forecast/features/notification/application/notification_manager.dart';
 import 'package:marikina_flood_forecast/features/notification/application/notification_scheduler_service.dart';
 import 'package:marikina_flood_forecast/features/notification/application/email_notification_service.dart';
-import 'package:marikina_flood_forecast/features/evacuation/presentation/pages/evacuation_page.dart';
-import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'services/water_api_client.dart';
-import 'features/dashboard/application/water_level_provider.dart';
-import 'features/dashboard/application/forecast_provider.dart';
-import 'features/dashboard/application/river_prediction_provider.dart';
+import 'package:marikina_flood_forecast/features/notification/application/notification_permissions_service.dart';
+import 'package:background_fetch/background_fetch.dart';
+
+const backgroundFetchTaskId = 'hydrocast_bg_fetch_task';
+
+Future<void> _configureBackgroundFetch() async {
+  await BackgroundFetch.configure(
+    BackgroundFetchConfig(
+      minimumFetchInterval: 1,
+      stopOnTerminate: false,
+      enableHeadless: true,
+      startOnBoot: true,
+      forceAlarmManager: false,
+      requiredNetworkType: NetworkType.ANY,
+      requiresBatteryNotLow: false,
+      requiresCharging: false,
+      requiresStorageNotLow: false,
+      requiresDeviceIdle: false,
+    ),
+    _onBackgroundFetch,
+    _onBackgroundFetchTimeout,
+  );
+
+  await BackgroundFetch.start();
+}
+
+Future<void> _onBackgroundFetch(String taskId) async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
+  final notificationService = NotificationService();
+  final notificationManager = NotificationManager();
+  final emailNotificationService = EmailNotificationService();
+  final notificationScheduler = NotificationSchedulerService(
+    notificationService: notificationService,
+    notificationManager: notificationManager,
+    emailNotificationService: emailNotificationService,
+    authService: authService,
+  );
+
+  await notificationScheduler.initialize();
+  await notificationScheduler.runBackgroundTick();
+
+  BackgroundFetch.finish(taskId);
+}
+
+void _onBackgroundFetchTimeout(String taskId) {
+  BackgroundFetch.finish(taskId);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,8 +77,6 @@ void main() async {
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
-
-  // Initialize notification services
 
   final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
@@ -54,6 +95,9 @@ void main() async {
     authService: authService,
   );
   await notificationScheduler.initialize();
+  await notificationScheduler.start();
+
+  await _configureBackgroundFetch();
 
   runApp(
     MultiProvider(
@@ -79,6 +123,7 @@ void main() async {
         ),
         // Notification services
         ChangeNotifierProvider.value(value: notificationService),
+        ChangeNotifierProvider(create: (_) => NotificationPermissionsService()),
         ChangeNotifierProvider.value(value: notificationScheduler),
         // River prediction provider
         ChangeNotifierProvider(
