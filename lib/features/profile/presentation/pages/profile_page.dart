@@ -24,17 +24,13 @@ class ProfilePage extends StatelessWidget {
               padding: const EdgeInsets.all(16.0),
               children: [
                 _buildSectionHeader('Notifications'),
-                SettingsToggleTile(
-                  title: 'Email Alerts',
-                  value: model.emailAlerts,
-                  onChanged: model.setEmailAlerts,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    'Manage email and push alerts in Advanced Notification Settings.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
-                SettingsToggleTile(
-                  title: 'Push Notifications',
-                  value: model.pushNotifications,
-                  onChanged: model.setPushNotifications,
-                ),
-                const SizedBox(height: 8),
                 _buildAccountButton(context, 'Advanced Notification Settings', () {
                   context.push('/notification-settings');
                 }),

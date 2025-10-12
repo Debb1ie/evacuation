@@ -4,12 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../application/notification_service.dart';
 import '../../application/notification_manager.dart';
-import '../../application/email_notification_service.dart';
 import '../../application/notification_permissions_service.dart';
 import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Notification settings page for configuring notification preferences
 class NotificationSettingsPage extends StatefulWidget {
@@ -22,7 +20,6 @@ class NotificationSettingsPage extends StatefulWidget {
 class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   static const MethodChannel _ringtoneChannel =
       MethodChannel('com.example.marikina_flood_forecast/ringtone_picker');
-  bool _isSendingEmail = false;
   @override
   void initState() {
     super.initState();
@@ -168,49 +165,6 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                 ),
 
                 const SizedBox(height: 32),
-
-                const SizedBox(height: 16),
-
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _isSendingEmail
-                        ? null
-                        : () => _sendTestEmail(context),
-                    icon: _isSendingEmail
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.email_outlined),
-                    label: Text(
-                      _isSendingEmail ? 'Sending...' : 'Send Test Email',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blueGrey.shade700,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Test Button (for debugging)
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showTestNotification(context),
-                    icon: const Icon(Icons.bug_report),
-                    label: const Text('Test Notification'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
 
                 const SizedBox(height: 16),
 
@@ -426,98 +380,5 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ),
     );
     context.pop();
-  }
-
-  void _showTestNotification(BuildContext context) async {
-    final notificationService = context.read<NotificationService>();
-    final settings = notificationService.settings;
-    final selectedStation = notificationService.getSelectedStation();
-
-    if (selectedStation == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a station first.')),
-      );
-      return;
-    }
-
-    // Ensure system notification permission is granted
-    final permissionsService = context.read<NotificationPermissionsService>();
-    final granted = await permissionsService.requestNotificationPermission();
-      if (!granted) {
-        await permissionsService.openAppSettings();
-        if (!mounted) return;
-        await permissionsService.checkPermissions();
-        setState(() {});
-        return;
-      }
-
-    // Send real-time water level notification for the selected station
-    try {
-      final notificationManager = NotificationManager();
-      await notificationManager.initialize();
-      await notificationManager.sendHourlyUpdateNotification(
-        selectedStation.id,
-        androidSoundUri: settings.selectedSoundUri,
-      );
-    } catch (e) {
-      debugPrint('Could not send system notification: $e');
-    }
-  }
-
-  Future<void> _sendTestEmail(BuildContext context) async {
-    final notificationService = context.read<NotificationService>();
-    final emailService = context.read<EmailNotificationService>();
-    final selectedStation = notificationService.getSelectedStation();
-    final userEmail = Supabase.instance.client.auth.currentUser?.email;
-
-    if (selectedStation == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a station before sending an email.')),
-      );
-      return;
-    }
-
-    if (userEmail == null || userEmail.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to send email: no authenticated user email found.')),
-      );
-      return;
-    }
-
-    setState(() => _isSendingEmail = true);
-    try {
-      final result = await emailService.sendTestEmail(
-        station: selectedStation,
-        recipientEmail: userEmail,
-      );
-      if (!mounted) return;
-      final levelDisplay = result.waterLevel != null
-          ? '${result.waterLevel!.toStringAsFixed(2)} m'
-          : 'Not Available';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Test email sent to $userEmail for ${result.station.name} (Level: $levelDisplay, Status: ${result.status.displayName}). Check the forecast card for the 1-hour outlook.',
-          ),
-        ),
-      );
-    } on EmailNotificationException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to send email: $e')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSendingEmail = false);
-      }
-    }
   }
 }

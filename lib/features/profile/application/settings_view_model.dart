@@ -11,10 +11,6 @@ enum PrecipitationUnit { millimeters, inches }
 class SettingsViewModel extends ChangeNotifier {
   // --- Private properties with default values ---
 
-  // Notification Settings
-  bool _emailAlerts = true;
-  bool _pushNotifications = true;
-
   // Measurement Units
   TemperatureUnit _temperatureUnit = TemperatureUnit.celsius;
   WindSpeedUnit _windSpeedUnit = WindSpeedUnit.kmh;
@@ -27,10 +23,6 @@ class SettingsViewModel extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
 
   // --- Public Getters ---
-
-  // Notifications
-  bool get emailAlerts => _emailAlerts;
-  bool get pushNotifications => _pushNotifications;
 
   // Measurement Units
   TemperatureUnit get temperatureUnit => _temperatureUnit;
@@ -50,18 +42,6 @@ class SettingsViewModel extends ChangeNotifier {
   }
 
   // --- Public Methods to Update Settings ---
-
-  void setEmailAlerts(bool value) {
-    _emailAlerts = value;
-    _saveSettings();
-    notifyListeners();
-  }
-
-  void setPushNotifications(bool value) {
-    _pushNotifications = value;
-    _saveSettings();
-    notifyListeners();
-  }
 
   void setTemperatureUnit(TemperatureUnit unit) {
     _temperatureUnit = unit;
@@ -143,8 +123,6 @@ class SettingsViewModel extends ChangeNotifier {
 
   Future<void> _saveSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('emailAlerts', _emailAlerts);
-    await prefs.setBool('pushNotifications', _pushNotifications);
     await prefs.setString('temperatureUnit', _temperatureUnit.name);
     await prefs.setString('windSpeedUnit', _windSpeedUnit.name);
     await prefs.setString('pressureUnit', _pressureUnit.name);
@@ -158,9 +136,6 @@ class SettingsViewModel extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
 
     // Load Notification Settings
-    _emailAlerts = prefs.getBool('emailAlerts') ?? _emailAlerts;
-    _pushNotifications = prefs.getBool('pushNotifications') ?? _pushNotifications;
-
     // Load Measurement Units
     _temperatureUnit = TemperatureUnit.values.firstWhere(
         (e) => e.name == prefs.getString('temperatureUnit'),

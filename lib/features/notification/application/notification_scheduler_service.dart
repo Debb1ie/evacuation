@@ -108,23 +108,7 @@ class NotificationSchedulerService extends ChangeNotifier {
     final nextHour = prediction.getPrediction('1h');
     if (nextHour == null) return;
 
-    final criticalLevel = prediction.alertLevels['critical'];
-    final alarmLevel = prediction.alertLevels['alarm'];
-    final alertLevel = prediction.alertLevels['alert'];
-
-    if (criticalLevel != null && nextHour >= criticalLevel) {
-      await _notificationManager.sendCriticalNotification(station.id, nextHour);
-      return;
-    }
-
-    if (alarmLevel != null && nextHour >= alarmLevel) {
-      await _notificationManager.sendWarningNotification(station.id, nextHour);
-      return;
-    }
-
-    if (alertLevel != null && nextHour >= alertLevel) {
-      await _notificationManager.sendWarningNotification(station.id, nextHour);
-    }
+    await _checkStationThresholds(station, nextHour);
   }
 
   /// Check thresholds for a specific station
