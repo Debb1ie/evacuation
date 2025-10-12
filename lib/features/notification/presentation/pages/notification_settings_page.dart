@@ -9,157 +9,6 @@ import '../../domain/notification_model.dart';
 import '../../domain/station_model.dart';
 import '../widgets/station_selection_dialog.dart';
 
-Widget _buildQuietHoursSection(BuildContext context) {
-  final theme = Theme.of(context);
-
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SwitchListTile(
-        title: const Text('Quiet Hours'),
-        subtitle: const Text('Pause notifications during selected hours'),
-        value: _quietHoursEnabled,
-        onChanged: (value) {
-          setState(() {
-            _quietHoursEnabled = value;
-          });
-
-          if (!value) {
-            _updateSetting(context, clearQuietHours: true);
-          } else {
-            _persistQuietHours(context);
-          }
-        },
-        activeThumbColor: theme.colorScheme.primary,
-        activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
-      ),
-      if (_quietHoursEnabled) ...[
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _buildTimePickerCard(
-                context,
-                label: 'Start',
-                time: _startTime,
-                onTap: () => _pickTime(context, isStart: true),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildTimePickerCard(
-                context,
-                label: 'End',
-                time: _endTime,
-                onTap: () => _pickTime(context, isStart: false),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Notifications are muted between ${_formatTimeOfDay(_startTime)} and ${_formatTimeOfDay(_endTime)}.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
-          ),
-        ),
-      ] else
-        Text(
-          'Notifications are currently allowed at all hours.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
-          ),
-        ),
-    ],
-  );
-}
-
-  Widget _buildTimePickerCard(
-    BuildContext context, {
-    required String label,
-    required TimeOfDay time,
-    required VoidCallback onTap,
-  }) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: theme.dividerColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 4),
-            Text(
-              _formatTimeOfDay(time),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickTime(BuildContext context, {required bool isStart}) async {
-    final initialTime = isStart ? _startTime : _endTime;
-
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: initialTime,
-    );
-
-    if (picked != null) {
-      setState(() {
-        if (isStart) {
-          _startTime = picked;
-        } else {
-          _endTime = picked;
-        }
-      });
-
-      _persistQuietHours(context);
-    }
-  }
-
-  void _persistQuietHours(BuildContext context) {
-    final startDateTime = _timeOfDayToDateTime(_startTime);
-    final endDateTime = _timeOfDayToDateTime(_endTime);
-
-    _updateSetting(
-      context,
-      quietHoursStart: _quietHoursEnabled ? startDateTime : null,
-      quietHoursEnd: _quietHoursEnabled ? endDateTime : null,
-      clearQuietHours: !_quietHoursEnabled,
-    );
-  }
-
-  DateTime _timeOfDayToDateTime(TimeOfDay time) {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
-  }
-
-  String _formatTimeOfDay(TimeOfDay time) {
-    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-    final minute = time.minute.toString().padLeft(2, '0');
-    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-    return '$hour:$minute $period';
-  }
-import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import '../../application/notification_service.dart';
-import '../../application/notification_manager.dart';
-import '../../application/notification_permissions_service.dart';
-import '../../domain/notification_model.dart';
-import '../../domain/station_model.dart';
-import '../widgets/station_selection_dialog.dart';
-
 /// Notification settings page for configuring notification preferences
 class NotificationSettingsPage extends StatefulWidget {
   const NotificationSettingsPage({super.key});
@@ -552,5 +401,146 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
       ),
     );
     context.pop();
+  }
+
+  Widget _buildQuietHoursSection(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          title: const Text('Quiet Hours'),
+          subtitle: const Text('Pause notifications during selected hours'),
+          value: _quietHoursEnabled,
+          onChanged: (value) {
+            setState(() {
+              _quietHoursEnabled = value;
+            });
+
+            if (!value) {
+              _updateSetting(context, clearQuietHours: true);
+            } else {
+              _persistQuietHours(context);
+            }
+          },
+          activeThumbColor: theme.colorScheme.primary,
+          activeTrackColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+        ),
+        if (_quietHoursEnabled) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildTimePickerCard(
+                  context,
+                  label: 'Start',
+                  time: _startTime,
+                  onTap: () => _pickTime(context, isStart: true),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildTimePickerCard(
+                  context,
+                  label: 'End',
+                  time: _endTime,
+                  onTap: () => _pickTime(context, isStart: false),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Notifications are muted between ${_formatTimeOfDay(_startTime)} and ${_formatTimeOfDay(_endTime)}.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+            ),
+          ),
+        ] else
+          Text(
+            'Notifications are currently allowed at all hours.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTimePickerCard(
+    BuildContext context, {
+    required String label,
+    required TimeOfDay time,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: theme.dividerColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              _formatTimeOfDay(time),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickTime(BuildContext context, {required bool isStart}) async {
+    final initialTime = isStart ? _startTime : _endTime;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+    );
+
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _startTime = picked;
+        } else {
+          _endTime = picked;
+        }
+      });
+
+      _persistQuietHours(context);
+    }
+  }
+
+  void _persistQuietHours(BuildContext context) {
+    final startDateTime = _timeOfDayToDateTime(_startTime);
+    final endDateTime = _timeOfDayToDateTime(_endTime);
+
+    _updateSetting(
+      context,
+      quietHoursStart: _quietHoursEnabled ? startDateTime : null,
+      quietHoursEnd: _quietHoursEnabled ? endDateTime : null,
+      clearQuietHours: !_quietHoursEnabled,
+    );
+  }
+
+  DateTime _timeOfDayToDateTime(TimeOfDay time) {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  }
+
+  String _formatTimeOfDay(TimeOfDay time) {
+    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '$hour:$minute $period';
   }
 }
