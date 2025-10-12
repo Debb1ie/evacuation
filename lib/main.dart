@@ -51,7 +51,7 @@ Future<void> _onBackgroundFetch(String taskId) async {
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
 
   final notificationService = NotificationService();
-  final notificationManager = NotificationManager(notificationService: notificationService);
+  final notificationManager = NotificationManager();
   final emailNotificationService = EmailNotificationService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,
@@ -93,7 +93,7 @@ void main() async {
 
   // Initialize notification services
   final notificationService = NotificationService();
-  final notificationManager = NotificationManager(notificationService: notificationService);
+  final notificationManager = NotificationManager();
   final emailNotificationService = EmailNotificationService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,
