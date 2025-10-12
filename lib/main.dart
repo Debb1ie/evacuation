@@ -51,6 +51,7 @@ Future<void> _onBackgroundFetch(String taskId) async {
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
 
   final notificationService = NotificationService();
+  final notificationService = NotificationService();
   final notificationManager = NotificationManager();
   final emailNotificationService = EmailNotificationService();
   final notificationScheduler = NotificationSchedulerService(
@@ -85,9 +86,6 @@ void main() async {
     anonKey: supabaseAnonKey,
   );
 
-  // Initialize notification services
-
-
   final httpClient = http.Client();
   final weatherRepository = WeatherRepositoryImpl(
     remoteDataSource: WeatherRemoteDataSourceImpl(client: httpClient),
@@ -96,7 +94,7 @@ void main() async {
 
   // Initialize notification services
   final notificationService = NotificationService();
-  final notificationManager = NotificationManager();
+  final notificationManager = NotificationManager(notificationService: notificationService);
   final emailNotificationService = EmailNotificationService();
   final notificationScheduler = NotificationSchedulerService(
     notificationService: notificationService,

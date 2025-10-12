@@ -134,6 +134,8 @@ class NotificationSettings extends Equatable {
     String? selectedStationId,
     DateTime? quietHoursStart,
     DateTime? quietHoursEnd,
+    bool clearQuietHoursStart = false,
+    bool clearQuietHoursEnd = false,
     bool? soundEnabled,
     bool? vibrationEnabled,
     String? selectedSoundUri,
@@ -147,8 +149,12 @@ class NotificationSettings extends Equatable {
       emailNotificationsEnabled: emailNotificationsEnabled ?? this.emailNotificationsEnabled,
       pushNotificationsEnabled: pushNotificationsEnabled ?? this.pushNotificationsEnabled,
       selectedStationId: selectedStationId ?? this.selectedStationId,
-      quietHoursStart: quietHoursStart ?? this.quietHoursStart,
-      quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
+      quietHoursStart: clearQuietHoursStart
+          ? null
+          : (quietHoursStart ?? this.quietHoursStart),
+      quietHoursEnd: clearQuietHoursEnd
+          ? null
+          : (quietHoursEnd ?? this.quietHoursEnd),
       soundEnabled: soundEnabled ?? this.soundEnabled,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       selectedSoundUri: selectedSoundUri ?? this.selectedSoundUri,

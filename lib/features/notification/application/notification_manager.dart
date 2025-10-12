@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../domain/notification_model.dart';
 import '../domain/station_model.dart';
+import 'notification_service.dart';
 import 'package:marikina_flood_forecast/services/water_api_client.dart';
 import 'package:marikina_flood_forecast/services/river_prediction_api_client.dart';
 
@@ -16,6 +17,7 @@ class NotificationManager {
       FlutterLocalNotificationsPlugin();
 
   final RiverPredictionApiClient _riverPredictionApiClient = RiverPredictionApiClient();
+  NotificationService? _notificationService;
 
   Timer? _hourlyTimer;
   bool _isInitialized = false;
@@ -31,8 +33,10 @@ class NotificationManager {
   };
 
   /// Initialize the notification manager
-  Future<void> initialize() async {
+  Future<void> initialize({NotificationService? notificationService}) async {
     if (_isInitialized) return;
+
+    _notificationService = notificationService;
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@drawable/hydrocast_logo');
@@ -83,6 +87,11 @@ class NotificationManager {
     stopHourlyNotifications(); // Stop any existing timer
 
     _hourlyTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
+      final settingsService = _notificationService;
+      if (settingsService != null && !settingsService.areNotificationsAllowed()) {
+        debugPrint('Skipping notification for $stationId due to quiet hours.');
+        return;
+      }
       try {
         await sendHourlyUpdateNotification(stationId);
       } catch (e, stackTrace) {

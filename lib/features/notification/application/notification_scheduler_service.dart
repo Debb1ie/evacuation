@@ -32,7 +32,7 @@ class NotificationSchedulerService extends ChangeNotifier {
 
   /// Initialize the scheduler service
   Future<void> initialize() async {
-    await _notificationManager.initialize();
+    await _notificationManager.initialize(notificationService: _notificationService);
 
     // Listen to settings changes
     _notificationService.addListener(_onSettingsChanged);
@@ -47,7 +47,7 @@ class NotificationSchedulerService extends ChangeNotifier {
   Future<void> start() async {
     if (_isActive) return;
 
-    await _notificationManager.initialize();
+    await _notificationManager.initialize(notificationService: _notificationService);
 
     // Start hourly notifications if enabled
     _startHourlyNotifications();
@@ -71,6 +71,7 @@ class NotificationSchedulerService extends ChangeNotifier {
   /// Start hourly notifications for selected station
   Future<void> _startHourlyNotifications() async {
     final selectedStationId = _notificationService.selectedStationId;
+
     if (selectedStationId != null &&
         _notificationService.settings.hourlyUpdatesEnabled &&
         _notificationService.settings.emailNotificationsEnabled) {
@@ -147,10 +148,12 @@ class NotificationSchedulerService extends ChangeNotifier {
 
     if (selectedStationId != null &&
         _notificationService.settings.hourlyUpdatesEnabled &&
-        _notificationService.settings.emailNotificationsEnabled &&
-        _notificationService.areNotificationsAllowed()) {
+        _notificationService.settings.emailNotificationsEnabled) {
       await _notificationManager.startHourlyNotifications(selectedStationId);
       _startEmailNotifications();
+    } else if (selectedStationId != null &&
+        _notificationService.settings.hourlyUpdatesEnabled) {
+      await _notificationManager.startHourlyNotifications(selectedStationId);
     } else {
       debugPrint('Email scheduler inactive after schedule update.');
     }
